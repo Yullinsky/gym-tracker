@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Iron Ledger — Ejercicios</title>
+<meta name="theme-color" content="#14171a" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<link rel="icon" href="icons/icon-192.png" />
+<script>
+  (function () {
+    var t = localStorage.getItem("il-theme") || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.setAttribute("data-bs-theme", t);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+<link href="css/styles.css" rel="stylesheet" />
+</head>
+<body>
+
+<div class="il-app">
+  <header id="il-header"></header>
+
+  <main class="il-main" style="padding-bottom: 5rem;">
+    <div class="il-card">
+      <input type="search" class="form-control mb-2" id="search-input" placeholder="Buscar ejercicio…" />
+      <select class="form-select" id="group-filter">
+        <option value="">Todos los grupos musculares</option>
+      </select>
+    </div>
+
+    <div id="exercise-groups" class="mt-3"></div>
+  </main>
+
+  <button class="il-fab" id="new-exercise-fab" aria-label="Nuevo ejercicio"><i class="bi bi-plus-lg"></i></button>
+  <nav id="il-bottom-nav"></nav>
+</div>
+
+<!-- Modal: crear / editar ejercicio -->
+<div class="modal fade" id="ex-form-modal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="ex-form-title" style="font-family: var(--il-font-display); text-transform:uppercase;">Nuevo ejercicio</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="ex-form">
+          <input type="hidden" id="ex-form-id" />
+          <div class="mb-2">
+            <label class="il-label">Nombre</label>
+            <input type="text" class="form-control" id="ex-form-name" required />
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="il-label">Grupo muscular</label>
+              <input type="text" class="form-control" id="ex-form-group" list="group-datalist" required />
+              <datalist id="group-datalist"></datalist>
+            </div>
+            <div class="col-6">
+              <label class="il-label">Equipo</label>
+              <input type="text" class="form-control" id="ex-form-equipment" required />
+            </div>
+          </div>
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="ex-form-unilateral" />
+            <label class="form-check-label" for="ex-form-unilateral" style="font-size:0.85rem;">
+              Es unilateral (el peso se registra por mancuerna/lado)
+            </label>
+          </div>
+          <button type="submit" class="btn btn-il-accent w-100">Guardar</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script type="module">
+  import { requireAuth, getSession } from "./js/auth.js";
+  import { renderShell } from "./js/shell.js";
+  import { listExercises, listMuscleGroups, createCustomExercise, updateExercise, deleteExercise } from "./js/exercises.js";
+  import { showToast, debounce } from "./js/utils.js";
+  import { registerServiceWorker } from "./js/pwa.js";
+
+  registerServiceWorker();
+  const authSession = await requireAuth();
+  if (!authSession) throw new Error("no session");
+  renderShell({ page: "exercises", title: "Ejercicios" });
+
+  const currentUserId = authSession.user.id;
+  const searchInput = document.getElementById("search-input");
+  const groupFilter = document.getElementById("group-filter");
+  const groupsContainer = document.getElementById("exercise-groups");
+
+  async function loadGroups() {
+    try {
+      const groups = await listMuscleGroups();
+      groupFilter.insertAdjacentHTML("beforeend", groups.map((g) => `<option value="${g}">${g}</option>`).join(""));
+      document.getElementById("group-datalist").innerHTML = groups.map((g) => `<option value="${g}"></option>`).join("");
+    } catch {}
+  }
+
+  async function loadList() {
+    groupsContainer.innerHTML = `<div class="il-skeleton" style="height:200px;"></div>`;
+    try {
+      const exercises = await listExercises({
+        search: searchInput.value.trim() || null,
+        muscleGroup: groupFilter.value || null,
+      });
+      if (!exercises.length) {
+        groupsContainer.innerHTML = `<div class="il-empty"><i class="bi bi-search"></i>Sin resultados.</div>`;
+        return;
+      }
+      const byGroup = {};
+      exercises.forEach((e) => (byGroup[e.muscle_group] ||= []).push(e));
+
+      groupsContainer.innerHTML = Object.entries(byGroup)
+        .map(
+          ([group, list]) => `
+        <div class="mb-3">
+          <div class="il-eyebrow mb-1">${group}</div>
+          <div class="il-card p-0">
+            ${list
+              .map(
+                (ex) => `
+              <div class="d-flex justify-content-between align-items-center px-3 py-2" style="border-bottom:1px solid var(--il-border);" data-id="${ex.id}">
+                <div>
+                  <div>${ex.name}</div>
+                  <div class="il-muted" style="font-size:0.72rem;">
+                    ${ex.equipment}
+                    ${ex.is_unilateral ? ' · <i class="bi bi-arrow-left-right"></i> por lado' : ""}
+                    ${!ex.is_custom ? " · catálogo" : ""}
+                  </div>
+                </div>
+                ${
+                  ex.is_custom && ex.user_id === currentUserId
+                    ? `<div class="d-flex gap-1">
+                        <button class="btn btn-sm btn-icon edit-ex-btn" style="width:36px;height:36px;" aria-label="Editar"><i class="bi bi-pencil"></i></button>
+                        <button class="btn btn-sm btn-icon text-danger delete-ex-btn" style="width:36px;height:36px;" aria-label="Eliminar"><i class="bi bi-trash3"></i></button>
+                      </div>`
+                    : ""
+                }
+              </div>`
+              )
+              .join("")}
+          </div>
+        </div>`
+        )
+        .join("");
+
+      // Guarda referencia rápida a los datos para editar sin refetch
+      const byId = new Map(exercises.map((e) => [e.id, e]));
+
+      groupsContainer.querySelectorAll(".edit-ex-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          const id = e.target.closest("[data-id]").dataset.id;
+          openForm(byId.get(id));
+        });
+      });
+      groupsContainer.querySelectorAll(".delete-ex-btn").forEach((btn) => {
+        btn.addEventListener("click", async (e) => {
+          const id = e.target.closest("[data-id]").dataset.id;
+          if (!confirm("¿Eliminar este ejercicio? Si tiene series registradas, no podrá eliminarse.")) return;
+          try {
+            await deleteExercise(id);
+            showToast("Ejercicio eliminado.", "success");
+            loadList();
+          } catch (err) {
+            showToast("No se pudo eliminar: puede tener series registradas.", "danger");
+          }
+        });
+      });
+    } catch (err) {
+      groupsContainer.innerHTML = `<div class="text-danger text-center py-4">Error al cargar ejercicios.</div>`;
+    }
+  }
+
+  searchInput.addEventListener("input", debounce(loadList, 250));
+  groupFilter.addEventListener("change", loadList);
+
+  // ---- Modal de crear/editar ----
+  const modalEl = document.getElementById("ex-form-modal");
+  const modal = new bootstrap.Modal(modalEl);
+
+  function openForm(exercise = null) {
+    document.getElementById("ex-form-title").textContent = exercise ? "Editar ejercicio" : "Nuevo ejercicio";
+    document.getElementById("ex-form-id").value = exercise?.id || "";
+    document.getElementById("ex-form-name").value = exercise?.name || "";
+    document.getElementById("ex-form-group").value = exercise?.muscle_group || "";
+    document.getElementById("ex-form-equipment").value = exercise?.equipment || "";
+    document.getElementById("ex-form-unilateral").checked = exercise?.is_unilateral || false;
+    modal.show();
+  }
+
+  document.getElementById("new-exercise-fab").addEventListener("click", () => openForm());
+
+  document.getElementById("ex-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const id = document.getElementById("ex-form-id").value;
+    const name = document.getElementById("ex-form-name").value.trim();
+    const muscleGroup = document.getElementById("ex-form-group").value.trim();
+    const equipment = document.getElementById("ex-form-equipment").value.trim();
+    const isUnilateral = document.getElementById("ex-form-unilateral").checked;
+
+    try {
+      if (id) {
+        await updateExercise(id, { name, muscle_group: muscleGroup, equipment, is_unilateral: isUnilateral });
+        showToast("Ejercicio actualizado.", "success");
+      } else {
+        await createCustomExercise({ name, muscleGroup, equipment, isUnilateral });
+        showToast("Ejercicio creado.", "success");
+      }
+      modal.hide();
+      loadList();
+    } catch (err) {
+      showToast(err.message, "danger");
+    }
+  });
+
+  await loadGroups();
+  await loadList();
+</script>
+</body>
+</html>

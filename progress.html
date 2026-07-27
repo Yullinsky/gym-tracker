@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Iron Ledger — Progreso</title>
+<meta name="theme-color" content="#14171a" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<link rel="icon" href="icons/icon-192.png" />
+<script>
+  (function () {
+    var t = localStorage.getItem("il-theme") || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.setAttribute("data-bs-theme", t);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+<link href="css/styles.css" rel="stylesheet" />
+</head>
+<body>
+
+<div class="il-app">
+  <header id="il-header"></header>
+
+  <main class="il-main">
+    <div class="il-card">
+      <label class="il-label" for="exercise-select">Ejercicio</label>
+      <select class="form-select mb-3" id="exercise-select"></select>
+
+      <label class="il-label" for="mark-select">Marca a graficar</label>
+      <select class="form-select" id="mark-select">
+        <option value="max_weight">Peso máximo levantado</option>
+        <option value="volume">Volumen total (peso × reps)</option>
+        <option value="epley_1rm">1RM estimado (Epley)</option>
+      </select>
+    </div>
+
+    <div id="unilateral-note" class="d-none" style="margin: 0.5rem 0.1rem;">
+      <span class="il-badge-unilateral"><i class="bi bi-arrow-left-right"></i> Peso por mancuerna/lado</span>
+    </div>
+
+    <div class="il-card">
+      <div id="chart-state">
+        <div class="il-skeleton" style="height:260px;"></div>
+      </div>
+      <div class="il-chart-wrap d-none" id="chart-wrap">
+        <canvas id="progress-chart"></canvas>
+      </div>
+    </div>
+
+    <div class="d-flex gap-2 my-3" id="pr-summary"></div>
+
+    <div class="il-card">
+      <div class="il-card-title">Historial detallado</div>
+      <div id="history-table"></div>
+    </div>
+  </main>
+
+  <nav id="il-bottom-nav"></nav>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+<script type="module">
+  import { requireAuth } from "./js/auth.js";
+  import { renderShell } from "./js/shell.js";
+  import { listExercises } from "./js/exercises.js";
+  import { getExerciseHistory } from "./js/sessions.js";
+  import { renderExerciseChart, computeSessionMarks, refreshChartColors } from "./js/charts.js";
+  import { fmtDate, fmtNum, showToast } from "./js/utils.js";
+  import { registerServiceWorker } from "./js/pwa.js";
+
+  registerServiceWorker();
+  const authSession = await requireAuth();
+  if (!authSession) throw new Error("no session");
+  renderShell({ page: "progress", title: "Progreso" });
+
+  document.addEventListener("il-theme-changed", refreshChartColors);
+
+  const exerciseSelect = document.getElementById("exercise-select");
+  const markSelect = document.getElementById("mark-select");
+  let exercisesById = new Map();
+  let currentHistory = [];
+
+  async function loadExercises() {
+    try {
+      const exercises = await listExercises();
+      exercisesById = new Map(exercises.map((e) => [e.id, e]));
+      const byGroup = {};
+      exercises.forEach((e) => {
+        (byGroup[e.muscle_group] ||= []).push(e);
+      });
+      exerciseSelect.innerHTML = Object.entries(byGroup)
+        .map(
+          ([group, list]) => `
+        <optgroup label="${group}">
+          ${list.map((e) => `<option value="${e.id}">${e.name}</option>`).join("")}
+        </optgroup>`
+        )
+        .join("");
+
+      const params = new URLSearchParams(window.location.search);
+      const preselect = params.get("exercise");
+      if (preselect && exercisesById.has(preselect)) exerciseSelect.value = preselect;
+
+      await loadHistoryAndRender();
+    } catch (err) {
+      showToast("No se pudo cargar el catálogo de ejercicios.", "danger");
+    }
+  }
+
+  async function loadHistoryAndRender() {
+    const exerciseId = exerciseSelect.value;
+    if (!exerciseId) return;
+
+    const ex = exercisesById.get(exerciseId);
+    document.getElementById("unilateral-note").classList.toggle("d-none", !ex?.is_unilateral);
+
+    document.getElementById("chart-state").classList.remove("d-none");
+    document.getElementById("chart-state").innerHTML = `<div class="il-skeleton" style="height:260px;"></div>`;
+    document.getElementById("chart-wrap").classList.add("d-none");
+
+    try {
+      currentHistory = await getExerciseHistory(exerciseId);
+    } catch (err) {
+      showToast("No se pudo cargar el historial.", "danger");
+      return;
+    }
+
+    if (!currentHistory.length) {
+      document.getElementById("chart-state").innerHTML = `<div class="il-empty"><i class="bi bi-graph-up"></i>Aún no tienes series registradas de este ejercicio.</div>`;
+      document.getElementById("pr-summary").innerHTML = "";
+      document.getElementById("history-table").innerHTML = "";
+      return;
+    }
+
+    document.getElementById("chart-state").classList.add("d-none");
+    document.getElementById("chart-wrap").classList.remove("d-none");
+    renderExerciseChart("progress-chart", currentHistory, markSelect.value);
+    renderSummaryAndTable(ex);
+  }
+
+  function renderSummaryAndTable(ex) {
+    const points = computeSessionMarks(currentHistory, markSelect.value);
+    const best = points.reduce((max, p) => (p.y > max.y ? p : max), points[0]);
+    const latest = points[points.length - 1];
+    const unit = ex?.is_unilateral && markSelect.value !== "volume" ? "lb/lado" : "lb";
+
+    document.getElementById("pr-summary").innerHTML = `
+      <div class="il-card flex-fill d-flex align-items-center gap-3">
+        <div class="il-plate il-plate--sm">
+          <div class="il-plate-value">${fmtNum(best.y)}</div>
+        </div>
+        <div>
+          <div class="il-card-title mb-0">Mejor marca</div>
+          <div class="il-muted" style="font-size:0.78rem;">${fmtDate(best.x)} · ${unit}</div>
+        </div>
+      </div>
+      <div class="il-card flex-fill d-flex align-items-center gap-3">
+        <div class="il-plate il-plate--sm" style="--il-accent: var(--il-accent-2);">
+          <div class="il-plate-value">${fmtNum(latest.y)}</div>
+        </div>
+        <div>
+          <div class="il-card-title mb-0">Más reciente</div>
+          <div class="il-muted" style="font-size:0.78rem;">${fmtDate(latest.x)} · ${unit}</div>
+        </div>
+      </div>
+    `;
+
+    const rows = [...points]
+      .reverse()
+      .map(
+        (p) => `
+      <div class="d-flex justify-content-between align-items-center py-2" style="border-bottom:1px solid var(--il-border);">
+        <span style="font-size:0.85rem;">${fmtDate(p.x)}</span>
+        <span class="il-num">${fmtNum(p.y)} ${unit}${p.y === best.y ? ' <i class="bi bi-trophy-fill" style="color: var(--il-accent);"></i>' : ""}</span>
+      </div>`
+      )
+      .join("");
+    document.getElementById("history-table").innerHTML = rows;
+  }
+
+  exerciseSelect.addEventListener("change", loadHistoryAndRender);
+  markSelect.addEventListener("change", loadHistoryAndRender);
+
+  loadExercises();
+</script>
+</body>
+</html>

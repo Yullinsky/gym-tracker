@@ -1,0 +1,472 @@
+/* ============================================================================
+   Iron Ledger — Hoja de estilos principal
+   Sistema de diseño: "Placa y tiza" — graphite + placa roja + tiza.
+   Tipografía: Oswald (condensada, para números y títulos) + Inter (cuerpo).
+   ============================================================================ */
+
+:root {
+  /* ---- Paleta: modo claro ---- */
+  --il-bg: #eef0f3;
+  --il-surface: #ffffff;
+  --il-surface-2: #f5f6f8;
+  --il-ink: #14171a;
+  --il-muted: #6b7280;
+  --il-border: #dde1e6;
+  --il-accent: #e63946;      /* rojo placa */
+  --il-accent-ink: #ffffff;
+  --il-accent-2: #2a9d8f;    /* verde-azulado, progreso positivo */
+  --il-accent-2-ink: #ffffff;
+  --il-shadow: 0 1px 2px rgba(20, 23, 26, 0.06), 0 4px 16px rgba(20, 23, 26, 0.06);
+
+  --il-font-display: "Oswald", "Arial Narrow", sans-serif;
+  --il-font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --il-nav-height: 64px;
+  --il-header-height: 56px;
+  --il-radius: 14px;
+  --il-radius-sm: 10px;
+}
+
+[data-bs-theme="dark"] {
+  /* ---- Paleta: modo oscuro ---- */
+  --il-bg: #14171a;
+  --il-surface: #1d2126;
+  --il-surface-2: #23272d;
+  --il-ink: #ecedee;
+  --il-muted: #9aa1a9;
+  --il-border: #2e3338;
+  --il-accent: #ff5a64;
+  --il-accent-ink: #14171a;
+  --il-accent-2: #3dbdae;
+  --il-accent-2-ink: #14171a;
+  --il-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+/* ---- Puentes con las variables de Bootstrap 5.3 para que TODO el sistema
+   (botones, inputs, dropdowns, modals) respete el theme sin overrides manuales ---- */
+[data-bs-theme="light"],
+[data-bs-theme="dark"] {
+  --bs-body-bg: var(--il-bg);
+  --bs-body-color: var(--il-ink);
+  --bs-border-color: var(--il-border);
+  --bs-primary: var(--il-accent);
+  --bs-primary-rgb: 230, 57, 70;
+  --bs-link-color: var(--il-accent);
+  --bs-link-hover-color: var(--il-accent);
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  height: 100%;
+  overscroll-behavior-y: none;
+}
+
+body {
+  font-family: var(--il-font-body);
+  background: var(--il-bg);
+  color: var(--il-ink);
+  padding-bottom: calc(var(--il-nav-height) + env(safe-area-inset-bottom));
+  min-height: 100dvh;
+}
+
+h1, h2, h3, h4, h5, h6, .il-display {
+  font-family: var(--il-font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  font-weight: 600;
+}
+
+.il-num {
+  font-family: var(--il-font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+a { color: var(--il-accent); }
+
+/* ============================== Layout shell ============================= */
+
+.il-app {
+  max-width: 480px;
+  margin: 0 auto;
+  min-height: 100dvh;
+  background: var(--il-bg);
+  position: relative;
+}
+
+@media (min-width: 992px) {
+  .il-app { max-width: 720px; }
+}
+
+.il-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: var(--il-header-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1rem;
+  background: color-mix(in srgb, var(--il-bg) 88%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--il-border);
+}
+
+.il-header h1 {
+  font-size: 1.05rem;
+  margin: 0;
+  letter-spacing: 0.06em;
+}
+
+.il-header .btn-icon {
+  width: 40px;
+  height: 40px;
+}
+
+.il-main {
+  padding: 1rem 1rem 2rem;
+}
+
+/* ---- Bottom nav (tab bar tipo app nativa) ---- */
+.il-bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  display: flex;
+  max-width: 480px;
+  margin: 0 auto;
+  height: var(--il-nav-height);
+  padding-bottom: env(safe-area-inset-bottom);
+  background: color-mix(in srgb, var(--il-surface) 96%, transparent);
+  backdrop-filter: blur(12px);
+  border-top: 1px solid var(--il-border);
+}
+
+@media (min-width: 992px) {
+  .il-bottom-nav { max-width: 720px; }
+}
+
+.il-nav-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--il-muted);
+  text-decoration: none;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 6px 0 4px;
+  transition: color 0.15s ease;
+}
+
+.il-nav-item i { font-size: 1.28rem; line-height: 1; }
+
+.il-nav-item.active {
+  color: var(--il-accent);
+}
+
+.il-nav-item:active { transform: scale(0.94); }
+
+/* ================================ Cards ================================== */
+
+.il-card {
+  background: var(--il-surface);
+  border: 1px solid var(--il-border);
+  border-radius: var(--il-radius);
+  box-shadow: var(--il-shadow);
+  padding: 1rem;
+}
+
+.il-card + .il-card { margin-top: 0.75rem; }
+
+.il-card-title {
+  font-size: 0.72rem;
+  color: var(--il-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 0.35rem;
+}
+
+/* ---- "Plate badge": elemento firma inspirado en el disco de una barra.
+   Se usa para destacar records / mejores marcas. ---- */
+.il-plate {
+  --plate-size: 84px;
+  width: var(--plate-size);
+  height: var(--plate-size);
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(circle at 50% 50%, var(--il-surface) 0 38%, transparent 39%),
+    conic-gradient(from 90deg, var(--il-accent), color-mix(in srgb, var(--il-accent) 70%, black));
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--il-ink) 8%, transparent);
+  position: relative;
+}
+
+.il-plate::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  border: 2px dashed color-mix(in srgb, var(--il-accent-ink) 35%, transparent);
+  opacity: 0.5;
+}
+
+.il-plate-value {
+  font-family: var(--il-font-display);
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--il-ink);
+  text-align: center;
+  line-height: 1;
+  z-index: 1;
+}
+
+.il-plate-unit {
+  display: block;
+  font-family: var(--il-font-body);
+  font-size: 0.55rem;
+  font-weight: 600;
+  color: var(--il-muted);
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+.il-plate--sm { --plate-size: 56px; }
+.il-plate--sm .il-plate-value { font-size: 0.92rem; }
+
+/* ============================== Buttons =================================== */
+
+.btn-il-accent {
+  background: var(--il-accent);
+  border-color: var(--il-accent);
+  color: var(--il-accent-ink);
+  font-weight: 600;
+}
+.btn-il-accent:hover, .btn-il-accent:active, .btn-il-accent:focus {
+  background: color-mix(in srgb, var(--il-accent) 88%, black);
+  border-color: color-mix(in srgb, var(--il-accent) 88%, black);
+  color: var(--il-accent-ink);
+}
+
+.btn-il-outline {
+  background: transparent;
+  border: 1.5px solid var(--il-border);
+  color: var(--il-ink);
+  font-weight: 600;
+}
+.btn-il-outline:hover { border-color: var(--il-accent); color: var(--il-accent); }
+
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--il-border);
+  background: var(--il-surface);
+  color: var(--il-ink);
+}
+
+.il-fab {
+  position: fixed;
+  right: 1rem;
+  bottom: calc(var(--il-nav-height) + env(safe-area-inset-bottom) + 14px);
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--il-accent);
+  color: var(--il-accent-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--il-accent) 45%, transparent);
+  border: none;
+  z-index: 25;
+  max-width: 480px;
+}
+
+/* Touch targets grandes para usar en el gym */
+.btn, .form-control, .form-select { min-height: 46px; }
+.btn-sm { min-height: 34px; }
+
+/* ============================== Forms ===================================== */
+
+.form-control, .form-select {
+  background: var(--il-surface);
+  border-color: var(--il-border);
+  color: var(--il-ink);
+}
+.form-control:focus, .form-select:focus {
+  border-color: var(--il-accent);
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--il-accent) 20%, transparent);
+  background: var(--il-surface);
+  color: var(--il-ink);
+}
+.form-control::placeholder { color: var(--il-muted); opacity: 0.7; }
+
+.il-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--il-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.3rem;
+  display: block;
+}
+
+/* Badge unilateral (peso por mancuerna/lado) */
+.il-badge-unilateral {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--il-accent-2-ink);
+  background: var(--il-accent-2);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+/* ============================== Auth screen =============================== */
+
+.il-auth-wrap {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 2rem 1.5rem;
+  background:
+    radial-gradient(circle at 15% -10%, color-mix(in srgb, var(--il-accent) 18%, transparent), transparent 45%),
+    var(--il-bg);
+}
+
+.il-auth-logo {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 2rem;
+}
+
+.il-auth-logo .il-plate { --plate-size: 46px; }
+.il-auth-logo .il-plate-value { font-size: 0; }
+.il-auth-logo .il-plate::after {
+  content: "";
+}
+
+.il-auth-title {
+  font-size: 2rem;
+  line-height: 1.05;
+  margin-bottom: 0.25rem;
+}
+
+.il-auth-sub {
+  color: var(--il-muted);
+  margin-bottom: 1.75rem;
+  font-size: 0.92rem;
+}
+
+/* ============================== Rest timer ================================= */
+
+.il-timer-ring {
+  width: 128px;
+  height: 128px;
+  margin: 0 auto;
+}
+
+.il-timer-ring circle {
+  fill: none;
+  stroke-width: 8;
+}
+
+.il-timer-track { stroke: var(--il-border); }
+.il-timer-progress {
+  stroke: var(--il-accent);
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+  transition: stroke-dashoffset 0.25s linear;
+}
+
+.il-timer-label {
+  font-family: var(--il-font-display);
+  font-size: 1.9rem;
+}
+
+/* ============================== Chart container ============================ */
+
+.il-chart-wrap {
+  position: relative;
+  height: 260px;
+}
+
+/* ============================== Misc ======================================= */
+
+.il-muted { color: var(--il-muted); }
+.il-eyebrow {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--il-accent);
+}
+
+.il-divider {
+  height: 1px;
+  background: var(--il-border);
+  border: none;
+  margin: 0.85rem 0;
+}
+
+.il-empty {
+  text-align: center;
+  padding: 2.5rem 1rem;
+  color: var(--il-muted);
+}
+.il-empty i { font-size: 2rem; display: block; margin-bottom: 0.5rem; opacity: 0.6; }
+
+.il-set-row {
+  display: grid;
+  grid-template-columns: 28px 1fr 1fr 1fr;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--il-border);
+}
+.il-set-row:last-child { border-bottom: none; }
+
+.il-skeleton {
+  background: linear-gradient(90deg, var(--il-surface-2) 25%, var(--il-border) 37%, var(--il-surface-2) 63%);
+  background-size: 400% 100%;
+  animation: il-shimmer 1.4s ease infinite;
+  border-radius: 8px;
+}
+@keyframes il-shimmer {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+
+.toast-container { z-index: 50; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
+
+/* Focus visible accesible */
+a:focus-visible, button:focus-visible, .form-control:focus-visible, .il-nav-item:focus-visible {
+  outline: 2px solid var(--il-accent);
+  outline-offset: 2px;
+}

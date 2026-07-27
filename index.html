@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+<title>Iron Ledger — Iniciar sesión</title>
+<meta name="description" content="Tu bitácora de gimnasio: entrenamientos, medidas y progreso real." />
+<meta name="theme-color" content="#14171a" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<link rel="icon" href="icons/icon-192.png" />
+
+<!-- Aplica el theme guardado ANTES de pintar, para evitar parpadeo -->
+<script>
+  (function () {
+    var t = localStorage.getItem("il-theme") || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.setAttribute("data-bs-theme", t);
+  })();
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+<link href="css/styles.css" rel="stylesheet" />
+</head>
+<body>
+
+<div class="il-auth-wrap">
+  <div class="il-auth-logo">
+    <div class="il-plate"></div>
+    <div>
+      <div class="il-eyebrow">Iron Ledger</div>
+      <div class="il-muted" style="font-size:0.8rem;">Tu progreso, con fechas reales</div>
+    </div>
+  </div>
+
+  <div id="il-view-login">
+    <h1 class="il-auth-title">Bienvenido de vuelta</h1>
+    <p class="il-auth-sub">Inicia sesión para ver tu progreso.</p>
+
+    <form id="login-form" novalidate>
+      <div class="mb-3">
+        <label class="il-label" for="login-email">Correo</label>
+        <input type="email" class="form-control" id="login-email" required autocomplete="email" placeholder="tu@correo.com" />
+      </div>
+      <div class="mb-2">
+        <label class="il-label" for="login-password">Contraseña</label>
+        <input type="password" class="form-control" id="login-password" required autocomplete="current-password" placeholder="••••••••" />
+      </div>
+      <div class="text-end mb-3">
+        <button type="button" id="show-forgot" class="btn btn-link btn-sm p-0 text-decoration-none">¿Olvidaste tu contraseña?</button>
+      </div>
+      <button type="submit" class="btn btn-il-accent w-100" id="login-submit">
+        <span class="btn-label">Iniciar sesión</span>
+      </button>
+    </form>
+
+    <p class="text-center il-muted mt-4 mb-0" style="font-size:0.88rem;">
+      ¿No tienes cuenta?
+      <button type="button" id="show-register" class="btn btn-link btn-sm p-0 text-decoration-none">Crear cuenta</button>
+    </p>
+  </div>
+
+  <div id="il-view-register" class="d-none">
+    <h1 class="il-auth-title">Crea tu cuenta</h1>
+    <p class="il-auth-sub">Empieza a trackear tus entrenamientos hoy.</p>
+
+    <form id="register-form" novalidate>
+      <div class="mb-3">
+        <label class="il-label" for="register-email">Correo</label>
+        <input type="email" class="form-control" id="register-email" required autocomplete="email" placeholder="tu@correo.com" />
+      </div>
+      <div class="mb-3">
+        <label class="il-label" for="register-password">Contraseña</label>
+        <input type="password" class="form-control" id="register-password" required minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres" />
+      </div>
+      <div class="mb-3">
+        <label class="il-label" for="register-password-confirm">Confirmar contraseña</label>
+        <input type="password" class="form-control" id="register-password-confirm" required minlength="6" autocomplete="new-password" placeholder="Repite tu contraseña" />
+      </div>
+      <button type="submit" class="btn btn-il-accent w-100" id="register-submit">
+        <span class="btn-label">Crear cuenta</span>
+      </button>
+    </form>
+
+    <p class="text-center il-muted mt-4 mb-0" style="font-size:0.88rem;">
+      ¿Ya tienes cuenta?
+      <button type="button" id="show-login" class="btn btn-link btn-sm p-0 text-decoration-none">Inicia sesión</button>
+    </p>
+  </div>
+
+  <div id="il-view-forgot" class="d-none">
+    <h1 class="il-auth-title">Recuperar acceso</h1>
+    <p class="il-auth-sub">Te enviaremos un correo con instrucciones para restablecer tu contraseña.</p>
+
+    <form id="forgot-form" novalidate>
+      <div class="mb-3">
+        <label class="il-label" for="forgot-email">Correo</label>
+        <input type="email" class="form-control" id="forgot-email" required autocomplete="email" placeholder="tu@correo.com" />
+      </div>
+      <button type="submit" class="btn btn-il-accent w-100" id="forgot-submit">
+        <span class="btn-label">Enviar enlace</span>
+      </button>
+    </form>
+
+    <p class="text-center il-muted mt-4 mb-0" style="font-size:0.88rem;">
+      <button type="button" id="back-to-login" class="btn btn-link btn-sm p-0 text-decoration-none">← Volver a iniciar sesión</button>
+    </p>
+  </div>
+
+  <div id="config-warning" class="il-card mt-4 d-none" style="border-color: var(--il-accent);">
+    <div class="d-flex gap-2">
+      <i class="bi bi-exclamation-triangle-fill" style="color: var(--il-accent);"></i>
+      <div>
+        <strong style="font-size:0.9rem;">Falta configurar Supabase</strong>
+        <p class="il-muted mb-0" style="font-size:0.82rem;">Edita <code>js/config.js</code> con la URL y anon key de tu proyecto. Revisa el README.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script type="module">
+  import { signIn, signUp, sendPasswordReset, redirectIfAuthed } from "./js/auth.js";
+  import { showToast } from "./js/utils.js";
+  import { registerServiceWorker } from "./js/pwa.js";
+  import { isConfigured } from "./js/supabaseClient.js";
+
+  registerServiceWorker();
+  if (!isConfigured) document.getElementById("config-warning").classList.remove("d-none");
+  else redirectIfAuthed();
+
+  const views = {
+    login: document.getElementById("il-view-login"),
+    register: document.getElementById("il-view-register"),
+    forgot: document.getElementById("il-view-forgot"),
+  };
+  function showView(name) {
+    Object.values(views).forEach((v) => v.classList.add("d-none"));
+    views[name].classList.remove("d-none");
+  }
+  document.getElementById("show-register").addEventListener("click", () => showView("register"));
+  document.getElementById("show-login").addEventListener("click", () => showView("login"));
+  document.getElementById("show-forgot").addEventListener("click", () => showView("forgot"));
+  document.getElementById("back-to-login").addEventListener("click", () => showView("login"));
+
+  function setLoading(btn, loading, label) {
+    btn.disabled = loading;
+    btn.querySelector(".btn-label").textContent = loading ? "Un momento…" : label;
+  }
+
+  document.getElementById("login-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("login-submit");
+    setLoading(btn, true, "Iniciar sesión");
+    try {
+      await signIn(document.getElementById("login-email").value.trim(), document.getElementById("login-password").value);
+      window.location.href = "dashboard.html";
+    } catch (err) {
+      showToast(err.message === "Invalid login credentials" ? "Correo o contraseña incorrectos." : err.message, "danger");
+    } finally {
+      setLoading(btn, false, "Iniciar sesión");
+    }
+  });
+
+  document.getElementById("register-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const pw = document.getElementById("register-password").value;
+    const pwConfirm = document.getElementById("register-password-confirm").value;
+    if (pw !== pwConfirm) {
+      showToast("Las contraseñas no coinciden.", "danger");
+      return;
+    }
+    const btn = document.getElementById("register-submit");
+    setLoading(btn, true, "Crear cuenta");
+    try {
+      const data = await signUp(document.getElementById("register-email").value.trim(), pw);
+      if (data.session) {
+        window.location.href = "dashboard.html";
+      } else {
+        showToast("Cuenta creada. Revisa tu correo para confirmarla y luego inicia sesión.", "success");
+        showView("login");
+      }
+    } catch (err) {
+      showToast(err.message, "danger");
+    } finally {
+      setLoading(btn, false, "Crear cuenta");
+    }
+  });
+
+  document.getElementById("forgot-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("forgot-submit");
+    setLoading(btn, true, "Enviar enlace");
+    try {
+      await sendPasswordReset(document.getElementById("forgot-email").value.trim());
+      showToast("Si el correo existe, te llegará un enlace para restablecer tu contraseña.", "success");
+      showView("login");
+    } catch (err) {
+      showToast(err.message, "danger");
+    } finally {
+      setLoading(btn, false, "Enviar enlace");
+    }
+  });
+</script>
+</body>
+</html>
