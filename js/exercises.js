@@ -18,28 +18,75 @@ export const MUSCLE_GROUPS = {
   upper_traps: "Trapecio superior",
 };
 
+const MUSCLE_ALIASES = {
+  abs: ["abs", "abdomen", "abdomenes", "abdominales"],
+  back: ["back", "espalda"],
+  biceps: ["biceps", "bicep", "bíceps"],
+  calves: ["calves", "pantorrillas", "gemelos"],
+  chest: ["chest", "pecho", "pechos"],
+  forearms: ["forearms", "antebrazos"],
+  glutes: ["glutes", "gluteos", "glúteos"],
+  hamstrings: ["hamstrings", "isquios", "isquiotibiales"],
+  quads: ["quads", "cuadriceps"],
+  shoulders: ["shoulders", "hombros"],
+  triceps: ["triceps", "tríceps"],
+  upper_traps: ["upper_traps", "trapecio superior", "trapecio_superior", "trapecio", "traps"],
+};
+
 export function normalizeMuscleKey(key) {
-  return (key || "").trim().toLowerCase();
+  if (key === null || key === undefined || key === "") return "";
+  const normalized = String(key)
+    .trim()
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, "_");
+
+  for (const [canonical, aliases] of Object.entries(MUSCLE_ALIASES)) {
+    if (aliases.includes(normalized)) return canonical;
+  }
+
+  return normalized;
+}
+
+export function getExerciseMuscleKeys(exercise = {}) {
+  const fromPrimary = (exercise.primary_muscles || []).map(normalizeMuscleKey).filter(Boolean);
+  const fromSecondary = (exercise.secondary_muscles || []).map(normalizeMuscleKey).filter(Boolean);
+  const fallback = normalizeMuscleKey(exercise.muscle_group);
+  return [...new Set([...fromPrimary, ...fromSecondary, fallback].filter(Boolean))];
+}
+
+export function getMuscleDisplayName(key) {
+  return MUSCLE_GROUPS[normalizeMuscleKey(key)] || key || "Otros";
 }
 
 export function formatMuscleList(primaryMuscles = [], secondaryMuscles = []) {
   const parts = [];
-  if (primaryMuscles?.length) parts.push(primaryMuscles.map((m) => MUSCLE_GROUPS[m] || m).join(", "));
-  if (secondaryMuscles?.length) parts.push(`sec: ${secondaryMuscles.map((m) => MUSCLE_GROUPS[m] || m).join(", ")}`);
+  const primary = (primaryMuscles || []).map(normalizeMuscleKey).filter(Boolean).map((m) => MUSCLE_GROUPS[m] || m);
+  if (primary.length) parts.push(primary.join(", "));
+  const secondary = (secondaryMuscles || []).map(normalizeMuscleKey).filter(Boolean).map((m) => MUSCLE_GROUPS[m] || m);
+  if (secondary.length) parts.push(`sec: ${secondary.join(", ")}`);
   return parts.join(" · ");
 }
 
 /** Trae todo el catálogo visible para el usuario (globales + propios), ordenado por nombre. */
 export async function listExercises({ muscleGroup = null, search = null } = {}) {
-  let query = supabase.from("exercises").select("*").order("name", { ascending: true });
-  if (muscleGroup) {
-    const key = normalizeMuscleKey(muscleGroup);
-    query = query.or(`primary_muscles.cs.{${key}},secondary_muscles.cs.{${key}}`);
-  }
-  if (search) query = query.ilike("name", `%${search}%`);
-  const { data, error } = await query;
+  const { data, error } = await supabase.from("exercises").select("*").order("name", { ascending: true });
   if (error) throw error;
-  return data;
+
+  const normalizedGroup = normalizeMuscleKey(muscleGroup);
+  const searchTerm = (search || "").trim().toLowerCase();
+
+  return (data || []).filter((exercise) => {
+    const matchesGroup = !normalizedGroup || getExerciseMuscleKeys(exercise).includes(normalizedGroup);
+    const matchesSearch =
+      !searchTerm ||
+      [exercise.name, exercise.equipment, ...getExerciseMuscleKeys(exercise).map(getMuscleDisplayName)]
+        .join(" ")
+        .toLowerCase()
+        .includes(searchTerm);
+    return matchesGroup && matchesSearch;
+  });
 }
 
 export async function getExercise(id) {

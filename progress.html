@@ -68,7 +68,7 @@
 <script type="module">
   import { requireAuth } from "./js/auth.js";
   import { renderShell } from "./js/shell.js";
-  import { listExercises } from "./js/exercises.js";
+  import { listExercises, MUSCLE_GROUPS, getExerciseMuscleKeys } from "./js/exercises.js";
   import { getExerciseHistory } from "./js/sessions.js";
   import { renderExerciseChart, computeSessionMarks, refreshChartColors } from "./js/charts.js";
   import { fmtDate, fmtNum, showToast } from "./js/utils.js";
@@ -92,12 +92,14 @@
       exercisesById = new Map(exercises.map((e) => [e.id, e]));
       const byGroup = {};
       exercises.forEach((e) => {
-        (byGroup[e.muscle_group] ||= []).push(e);
+        const [groupKey] = getExerciseMuscleKeys(e);
+        const group = groupKey || "other";
+        (byGroup[group] ||= []).push(e);
       });
       exerciseSelect.innerHTML = Object.entries(byGroup)
         .map(
           ([group, list]) => `
-        <optgroup label="${group}">
+        <optgroup label="${MUSCLE_GROUPS[group] || group}">
           ${list.map((e) => `<option value="${e.id}">${e.name}</option>`).join("")}
         </optgroup>`
         )
