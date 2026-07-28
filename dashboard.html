@@ -67,6 +67,14 @@
         <div class="il-skeleton" style="height:40px; flex:1;"></div>
       </div>
     </div>
+
+    <div class="il-card">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <div class="il-card-title mb-0">Volumen semanal</div>
+        <a href="profile.html" class="il-muted" style="font-size:0.78rem;">Objetivos →</a>
+      </div>
+      <div id="volume-grid" class="d-grid gap-2" style="grid-template-columns: repeat(2, minmax(0, 1fr));"></div>
+    </div>
   </main>
 
   <nav id="il-bottom-nav"></nav>
@@ -79,6 +87,7 @@
   import { getLastSessionSummary, listRecentSessions } from "./js/sessions.js";
   import { getLatestMeasurements } from "./js/measurements.js";
   import { fmtDate, fmtNum } from "./js/utils.js";
+  import { getWeeklyMuscleVolume, loadVolumeTargets, renderMuscleVolumeRing, MUSCLE_LABELS } from "./js/volume.js";
   import { registerServiceWorker } from "./js/pwa.js";
 
   registerServiceWorker();
@@ -155,6 +164,37 @@
         <div class="il-muted" style="font-size:0.72rem; text-transform:uppercase;">Series totales</div>
       </div>
     `;
+  } catch (err) {
+    console.error(err);
+  }
+
+  // ---- Volumen semanal ----
+  try {
+    const [targets, volumes] = await Promise.all([loadVolumeTargets(), getWeeklyMuscleVolume()]);
+    const targetByMuscle = Object.fromEntries((targets || []).map((t) => [t.muscle_group, t.level]));
+    const volumeGrid = document.getElementById("volume-grid");
+    volumeGrid.innerHTML = Object.entries(MUSCLE_LABELS)
+      .map(([muscle, label]) => {
+        const level = targetByMuscle[muscle] || "intermediate";
+        const value = Number(volumes[muscle] || 0);
+        const max = { beginner: 10, intermediate: 20, advanced: 25 }[level] || 10;
+        return `
+          <div class="il-card p-2 text-center">
+            <div class="d-flex justify-content-center mb-2" data-muscle="${muscle}" data-level="${level}" data-value="${value}"></div>
+            <div class="il-muted" style="font-size:0.72rem;">${label}</div>
+            <div class="il-muted" style="font-size:0.68rem;">${value.toFixed(1)} / ${max}</div>
+          </div>`;
+      })
+      .join("");
+
+    volumeGrid.querySelectorAll("[data-muscle]").forEach((el) => {
+      renderMuscleVolumeRing(el.firstElementChild, {
+        muscle: el.dataset.muscle,
+        value: Number(el.dataset.value),
+        level: el.dataset.level,
+        maxValue: undefined,
+      });
+    });
   } catch (err) {
     console.error(err);
   }

@@ -83,7 +83,7 @@
 <script type="module">
   import { requireAuth, getSession } from "./js/auth.js";
   import { renderShell } from "./js/shell.js";
-  import { listExercises, listMuscleGroups, createCustomExercise, updateExercise, deleteExercise } from "./js/exercises.js";
+  import { listExercises, listMuscleGroups, createCustomExercise, updateExercise, deleteExercise, MUSCLE_GROUPS, formatMuscleList } from "./js/exercises.js";
   import { showToast, debounce } from "./js/utils.js";
   import { registerServiceWorker } from "./js/pwa.js";
 
@@ -100,8 +100,8 @@
   async function loadGroups() {
     try {
       const groups = await listMuscleGroups();
-      groupFilter.insertAdjacentHTML("beforeend", groups.map((g) => `<option value="${g}">${g}</option>`).join(""));
-      document.getElementById("group-datalist").innerHTML = groups.map((g) => `<option value="${g}"></option>`).join("");
+      groupFilter.insertAdjacentHTML("beforeend", groups.map((g) => `<option value="${g}">${MUSCLE_GROUPS[g] || g}</option>`).join(""));
+      document.getElementById("group-datalist").innerHTML = groups.map((g) => `<option value="${MUSCLE_GROUPS[g] || g}"></option>`).join("");
     } catch {}
   }
 
@@ -117,13 +117,22 @@
         return;
       }
       const byGroup = {};
-      exercises.forEach((e) => (byGroup[e.muscle_group] ||= []).push(e));
+      exercises.forEach((e) => {
+        const primaryKeys = (e.primary_muscles || []).filter(Boolean);
+        if (primaryKeys.length) {
+          primaryKeys.forEach((muscle) => {
+            (byGroup[muscle] ||= []).push(e);
+          });
+          return;
+        }
+        (byGroup[e.muscle_group || "other"] ||= []).push(e);
+      });
 
       groupsContainer.innerHTML = Object.entries(byGroup)
         .map(
           ([group, list]) => `
         <div class="mb-3">
-          <div class="il-eyebrow mb-1">${group}</div>
+          <div class="il-eyebrow mb-1">${MUSCLE_GROUPS[group] || group}</div>
           <div class="il-card p-0">
             ${list
               .map(
@@ -132,7 +141,8 @@
                 <div>
                   <div>${ex.name}</div>
                   <div class="il-muted" style="font-size:0.72rem;">
-                    ${ex.equipment}
+                    ${formatMuscleList(ex.primary_muscles || [], ex.secondary_muscles || []) || ex.muscle_group || "—"}
+                    ${ex.equipment ? ` · ${ex.equipment}` : ""}
                     ${ex.is_unilateral ? ' · <i class="bi bi-arrow-left-right"></i> por lado' : ""}
                     ${!ex.is_custom ? " · catálogo" : ""}
                   </div>
@@ -191,7 +201,7 @@
     document.getElementById("ex-form-title").textContent = exercise ? "Editar ejercicio" : "Nuevo ejercicio";
     document.getElementById("ex-form-id").value = exercise?.id || "";
     document.getElementById("ex-form-name").value = exercise?.name || "";
-    document.getElementById("ex-form-group").value = exercise?.muscle_group || "";
+    document.getElementById("ex-form-group").value = exercise?.primary_muscles?.[0] ? MUSCLE_GROUPS[exercise.primary_muscles[0]] || exercise.primary_muscles[0] : exercise?.muscle_group || "";
     document.getElementById("ex-form-equipment").value = exercise?.equipment || "";
     document.getElementById("ex-form-unilateral").checked = exercise?.is_unilateral || false;
     modal.show();
