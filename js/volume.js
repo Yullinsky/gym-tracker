@@ -33,6 +33,16 @@ export const MUSCLE_LABELS = {
   upper_traps: "Trapecio superior",
 };
 
+export function getMuscleTargetRange(muscle, level) {
+  const target = MUSCLE_TARGETS[muscle]?.[level];
+  if (!target) return { min: 0, max: 10 };
+  return target;
+}
+
+export function getMuscleTargetMax(muscle, level) {
+  return getMuscleTargetRange(muscle, level).max;
+}
+
 export async function loadVolumeTargets() {
   const { data: userData } = await supabase.auth.getUser();
   const { data, error } = await supabase.from("user_muscle_volume_targets").select("*").eq("user_id", userData.user.id);

@@ -177,18 +177,18 @@
       .map(([muscle, label]) => {
         const level = targetByMuscle[muscle] || "intermediate";
         const value = Number(volumes[muscle] || 0);
-        const max = { beginner: 10, intermediate: 20, advanced: 25 }[level] || 10;
+        const range = getMuscleTargetRange(muscle, level);
         return `
           <div class="il-card p-2 text-center">
             <div class="d-flex justify-content-center mb-2" data-muscle="${muscle}" data-level="${level}" data-value="${value}"></div>
             <div class="il-muted" style="font-size:0.72rem;">${label}</div>
-            <div class="il-muted" style="font-size:0.68rem;">${value.toFixed(1)} / ${max}</div>
+            <div class="il-muted" style="font-size:0.68rem;">${value.toFixed(1)} / ${range.min}-${range.max}</div>
           </div>`;
       })
       .join("");
 
     volumeGrid.querySelectorAll("[data-muscle]").forEach((el) => {
-      renderMuscleVolumeRing(el.firstElementChild, {
+      renderMuscleVolumeRing(el, {
         muscle: el.dataset.muscle,
         value: Number(el.dataset.value),
         level: el.dataset.level,

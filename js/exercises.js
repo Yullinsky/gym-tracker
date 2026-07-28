@@ -49,6 +49,46 @@ export function normalizeMuscleKey(key) {
   return normalized;
 }
 
+export function normalizeName(name) {
+  return String(name || "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ");
+}
+
+export function choosePreferredExercise(a, b) {
+  // return true if 'a' is preferred over 'b'
+  if (!a) return false;
+  if (!b) return true;
+  // prefer catalog (is_custom === false)
+  if ((a.is_custom ? 1 : 0) !== (b.is_custom ? 1 : 0)) return (a.is_custom ? 0 : 1) > (b.is_custom ? 0 : 1);
+  // prefer having primary muscles
+  const aPrim = (a.primary_muscles || []).length;
+  const bPrim = (b.primary_muscles || []).length;
+  if (aPrim !== bPrim) return aPrim > bPrim;
+  // prefer non-empty equipment
+  const aEquip = String(a.equipment || "").trim() ? 1 : 0;
+  const bEquip = String(b.equipment || "").trim() ? 1 : 0;
+  if (aEquip !== bEquip) return aEquip > bEquip;
+  // fallback: prefer the one with smaller id (stable)
+  return String(a.id || "") < String(b.id || "");
+}
+
+export function dedupeByName(exercises = []) {
+  const map = new Map();
+  for (const ex of exercises) {
+    const key = normalizeName(ex.name);
+    if (!map.has(key)) map.set(key, ex);
+    else {
+      const existing = map.get(key);
+      if (choosePreferredExercise(ex, existing)) map.set(key, ex);
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+}
+
 export function getExerciseMuscleKeys(exercise = {}) {
   const fromPrimary = (exercise.primary_muscles || []).map(normalizeMuscleKey).filter(Boolean);
   const fromSecondary = (exercise.secondary_muscles || []).map(normalizeMuscleKey).filter(Boolean);
@@ -73,25 +113,15 @@ export function formatMuscleList(primaryMuscles = [], secondaryMuscles = []) {
 export async function listExercises({ muscleGroup = null, search = null } = {}) {
   const { data, error } = await supabase.from("exercises").select("*").order("name", { ascending: true });
   if (error) throw error;
-
+  // Filter out archived exercises if the column exists
+  const visibleData = (data || []).filter((e) => !e.is_archived);
   const normalizedGroup = normalizeMuscleKey(muscleGroup);
   const searchTerm = (search || "").trim().toLowerCase();
 
-  // Deduplicate by normalized name + primary canonical muscle (more aggressive to merge near-duplicates)
-  const seen = new Set();
-  const unique = [];
-  (data || []).forEach((ex) => {
-    const nameNorm = String(ex.name || "").trim().toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
-    const muscleKeys = getExerciseMuscleKeys(ex).map(normalizeMuscleKey).filter(Boolean);
-    const primaryKey = muscleKeys.length ? muscleKeys[0] : "";
-    const key = `${nameNorm}|${primaryKey}`;
-    if (!seen.has(key)) {
-      seen.add(key);
-      unique.push(ex);
-    }
-  });
+  // Use centralized dedup helper (name-based, deterministic canonical selection)
+  const uniqueAll = dedupeByName(visibleData || []);
 
-  return unique.filter((exercise) => {
+  return uniqueAll.filter((exercise) => {
     const matchesGroup = !normalizedGroup || getExerciseMuscleKeys(exercise).includes(normalizedGroup);
     const matchesSearch =
       !searchTerm ||
@@ -129,6 +159,7 @@ export async function createCustomExercise({ name, muscleGroup, equipment, isUni
       equipment,
       is_unilateral: isUnilateral,
       is_custom: true,
+      is_archived: false,
     })
     .select()
     .single();

@@ -68,7 +68,7 @@
 <script type="module">
   import { requireAuth } from "./js/auth.js";
   import { renderShell } from "./js/shell.js";
-  import { listExercises, MUSCLE_GROUPS, getExerciseMuscleKeys } from "./js/exercises.js";
+  import { listExercises, MUSCLE_GROUPS, getExerciseMuscleKeys, dedupeByName } from "./js/exercises.js";
   import { getExerciseHistory } from "./js/sessions.js";
   import { renderExerciseChart, computeSessionMarks, refreshChartColors } from "./js/charts.js";
   import { fmtDate, fmtNum, showToast } from "./js/utils.js";
@@ -89,17 +89,14 @@
   async function loadExercises() {
     try {
       const exercises = await listExercises();
-      exercisesById = new Map(exercises.map((e) => [e.id, e]));
-      const byGroup = {};
-      // Build groups and deduplicate by normalized name to avoid duplicate options
-      exercises.forEach((e) => {
-        const [groupKey] = getExerciseMuscleKeys(e);
-        const group = groupKey || "other";
-        (byGroup[group] ||= []);
-        const nameNorm = String(e.name || "").trim().toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
-        const exists = byGroup[group].some((ex) => String(ex.name || "").trim().toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "") === nameNorm);
-        if (!exists) byGroup[group].push(e);
-      });
+        const unique = dedupeByName(exercises || []);
+        exercisesById = new Map(unique.map((e) => [e.id, e]));
+        const byGroup = {};
+        unique.forEach((e) => {
+          const [groupKey] = getExerciseMuscleKeys(e);
+          const group = groupKey || "other";
+          (byGroup[group] ||= []).push(e);
+        });
       exerciseSelect.innerHTML = Object.entries(byGroup)
         .map(
           ([group, list]) => `
