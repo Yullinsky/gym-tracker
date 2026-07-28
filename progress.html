@@ -91,10 +91,14 @@
       const exercises = await listExercises();
       exercisesById = new Map(exercises.map((e) => [e.id, e]));
       const byGroup = {};
+      // Build groups and deduplicate by normalized name to avoid duplicate options
       exercises.forEach((e) => {
         const [groupKey] = getExerciseMuscleKeys(e);
         const group = groupKey || "other";
-        (byGroup[group] ||= []).push(e);
+        (byGroup[group] ||= []);
+        const nameNorm = String(e.name || "").trim().toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+        const exists = byGroup[group].some((ex) => String(ex.name || "").trim().toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "") === nameNorm);
+        if (!exists) byGroup[group].push(e);
       });
       exerciseSelect.innerHTML = Object.entries(byGroup)
         .map(
