@@ -77,7 +77,21 @@ export async function listExercises({ muscleGroup = null, search = null } = {}) 
   const normalizedGroup = normalizeMuscleKey(muscleGroup);
   const searchTerm = (search || "").trim().toLowerCase();
 
-  return (data || []).filter((exercise) => {
+  // Deduplicate by normalized name + canonical muscle keys + equipment
+  const seen = new Set();
+  const unique = [];
+  (data || []).forEach((ex) => {
+    const nameNorm = String(ex.name || "").trim().toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+    const muscles = getExerciseMuscleKeys(ex).map(normalizeMuscleKey).sort().join(",");
+    const equip = String(ex.equipment || "").trim().toLowerCase();
+    const key = `${nameNorm}|${muscles}|${equip}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      unique.push(ex);
+    }
+  });
+
+  return unique.filter((exercise) => {
     const matchesGroup = !normalizedGroup || getExerciseMuscleKeys(exercise).includes(normalizedGroup);
     const matchesSearch =
       !searchTerm ||
