@@ -95,6 +95,7 @@ export const MEASUREMENT_LABELS = {
   body_fat_pct: "% Grasa corporal",
 };
 
+// Unidades actualizadas a kg/cm/% (ver migración de body_measurements.unit).
 export const MEASUREMENT_UNITS = {
   weight: "kg",
   waist: "cm",
@@ -109,3 +110,74 @@ export const MEASUREMENT_UNITS = {
   neck: "cm",
   body_fat_pct: "%",
 };
+
+// ============================================================================
+// Grupos musculares (v2): reemplazan al antiguo campo libre `muscle_group`.
+// Las 12 keys son las únicas válidas en `exercises.primary_muscles` /
+// `secondary_muscles` (impuesto también a nivel de CHECK constraint en SQL).
+// ============================================================================
+export const MUSCLE_LABELS = {
+  abs: "Abdomen",
+  back: "Espalda",
+  biceps: "Bíceps",
+  calves: "Pantorrillas",
+  chest: "Pecho",
+  forearms: "Antebrazo",
+  glutes: "Glúteos",
+  hamstrings: "Femorales",
+  quads: "Cuádriceps",
+  shoulders: "Hombros",
+  triceps: "Tríceps",
+  upper_traps: "Trapecio superior",
+};
+
+export const MUSCLE_GROUPS = Object.keys(MUSCLE_LABELS);
+
+/**
+ * Rangos de series por semana según nivel, usados para calcular el 100% de
+ * cada círculo de volumen semanal. Son datos de referencia fijos (no datos
+ * de usuario), por eso viven en código y no en una tabla de Supabase.
+ */
+export const VOLUME_RANGES = {
+  abs:         { beginner: [3, 10], intermediate: [6, 10],  advanced: [6, 15] },
+  back:        { beginner: [10, 10], intermediate: [10, 20], advanced: [10, 30] },
+  biceps:      { beginner: [3, 6],  intermediate: [6, 10],  advanced: [8, 20] },
+  calves:      { beginner: [3, 10], intermediate: [6, 10],  advanced: [6, 15] },
+  chest:       { beginner: [8, 10], intermediate: [8, 15],  advanced: [10, 20] },
+  forearms:    { beginner: [0, 6],  intermediate: [3, 8],   advanced: [3, 10] },
+  glutes:      { beginner: [10, 10], intermediate: [10, 20], advanced: [10, 30] },
+  hamstrings:  { beginner: [6, 10], intermediate: [8, 12],  advanced: [8, 15] },
+  quads:       { beginner: [8, 10], intermediate: [10, 15], advanced: [10, 20] },
+  shoulders:   { beginner: [10, 10], intermediate: [10, 20], advanced: [10, 25] },
+  triceps:     { beginner: [3, 6],  intermediate: [6, 10],  advanced: [8, 20] },
+  upper_traps: { beginner: [0, 6],  intermediate: [3, 10],  advanced: [3, 10] },
+};
+
+export const LEVEL_LABELS = { beginner: "Principiante", intermediate: "Intermedio", advanced: "Avanzado" };
+
+/**
+ * Pinta un selector de músculos como "chips" tocables (checkboxes ocultos)
+ * dentro de `containerEl`. Se reutiliza para primary_muscles y
+ * secondary_muscles en los formularios de crear/editar ejercicio.
+ */
+export function buildMuscleChips(containerEl, selectedMuscles = []) {
+  containerEl.innerHTML = MUSCLE_GROUPS.map(
+    (m) => `
+    <label class="il-muscle-chip ${selectedMuscles.includes(m) ? "active" : ""}">
+      <input type="checkbox" value="${m}" ${selectedMuscles.includes(m) ? "checked" : ""} class="d-none il-muscle-chip-input" />
+      <span>${MUSCLE_LABELS[m]}</span>
+    </label>`
+  ).join("");
+  containerEl.querySelectorAll(".il-muscle-chip").forEach((label) => {
+    const input = label.querySelector("input");
+    label.addEventListener("click", (e) => {
+      e.preventDefault();
+      input.checked = !input.checked;
+      label.classList.toggle("active", input.checked);
+    });
+  });
+}
+
+export function getSelectedMuscles(containerEl) {
+  return [...containerEl.querySelectorAll(".il-muscle-chip-input:checked")].map((i) => i.value);
+}

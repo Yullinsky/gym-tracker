@@ -11,7 +11,7 @@
 //    "cache-first" y se actualiza la caché en segundo plano.
 // ============================================================================
 
-const CACHE_VERSION = "iron-ledger-v1";
+const CACHE_VERSION = "iron-ledger-v2";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -22,6 +22,11 @@ const PRECACHE_URLS = [
   "./exercises.html",
   "./profile.html",
   "./reset-password.html",
+  "./routines.html",
+  "./routine-detail.html",
+  "./shared-routine.html",
+  "./session-detail.html",
+  "./admin.html",
   "./manifest.json",
   "./css/styles.css",
   "./js/config.js",
@@ -34,6 +39,10 @@ const PRECACHE_URLS = [
   "./js/charts.js",
   "./js/utils.js",
   "./js/pwa.js",
+  "./js/volume.js",
+  "./js/volumeTargets.js",
+  "./js/routines.js",
+  "./js/progressRing.js",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/icon-512-maskable.png",

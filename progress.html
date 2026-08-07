@@ -68,11 +68,12 @@
 <script type="module">
   import { requireAuth } from "./js/auth.js";
   import { renderShell } from "./js/shell.js";
-  import { listExercises, MUSCLE_GROUPS, getExerciseMuscleKeys, dedupeByName } from "./js/exercises.js";
+  import { listExercises, listMuscleGroups, groupExercisesByPrimaryMuscle } from "./js/exercises.js";
   import { getExerciseHistory } from "./js/sessions.js";
   import { renderExerciseChart, computeSessionMarks, refreshChartColors } from "./js/charts.js";
-  import { fmtDate, fmtNum, showToast } from "./js/utils.js";
+  import { fmtDate, fmtNum, showToast, MUSCLE_LABELS } from "./js/utils.js";
   import { registerServiceWorker } from "./js/pwa.js";
+
 
   registerServiceWorker();
   const authSession = await requireAuth();
@@ -89,19 +90,14 @@
   async function loadExercises() {
     try {
       const exercises = await listExercises();
-        const unique = dedupeByName(exercises || []);
-        exercisesById = new Map(unique.map((e) => [e.id, e]));
-        const byGroup = {};
-        unique.forEach((e) => {
-          const [groupKey] = getExerciseMuscleKeys(e);
-          const group = groupKey || "other";
-          (byGroup[group] ||= []).push(e);
-        });
-      exerciseSelect.innerHTML = Object.entries(byGroup)
+      exercisesById = new Map(exercises.map((e) => [e.id, e]));
+      const byGroup = groupExercisesByPrimaryMuscle(exercises);
+      const orderedGroups = listMuscleGroups().filter((g) => byGroup[g]);
+      exerciseSelect.innerHTML = orderedGroups
         .map(
-          ([group, list]) => `
-        <optgroup label="${MUSCLE_GROUPS[group] || group}">
-          ${list.map((e) => `<option value="${e.id}">${e.name}</option>`).join("")}
+          (group) => `
+        <optgroup label="${MUSCLE_LABELS[group] || group}">
+          ${byGroup[group].map((e) => `<option value="${e.id}">${e.name}</option>`).join("")}
         </optgroup>`
         )
         .join("");

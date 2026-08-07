@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Iron Ledger — Rutinas</title>
+<meta name="theme-color" content="#14171a" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<link rel="icon" href="icons/icon-192.png" />
+<script>
+  (function () {
+    var t = localStorage.getItem("il-theme") || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.setAttribute("data-bs-theme", t);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+<link href="css/styles.css" rel="stylesheet" />
+</head>
+<body>
+
+<div class="il-app">
+  <header id="il-header"></header>
+
+  <main class="il-main" style="padding-bottom: 5rem;">
+    <p class="il-muted mb-3" style="font-size:0.82rem;">
+      Crea plantillas con series/reps/peso objetivo. Desde "Entrenar" puedes empezar una sesión a partir de cualquiera de ellas.
+    </p>
+    <div id="routines-list">
+      <div class="il-skeleton" style="height:100px;"></div>
+    </div>
+  </main>
+
+  <button class="il-fab" id="new-routine-fab" aria-label="Nueva rutina"><i class="bi bi-plus-lg"></i></button>
+  <nav id="il-bottom-nav"></nav>
+</div>
+
+<!-- Modal: nueva rutina -->
+<div class="modal fade" id="new-routine-modal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" style="font-family: var(--il-font-display); text-transform:uppercase;">Nueva rutina</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="new-routine-form">
+          <div class="mb-2">
+            <label class="il-label">Nombre</label>
+            <input type="text" class="form-control" id="new-routine-name" required placeholder="Ej. Push day" />
+          </div>
+          <div class="mb-3">
+            <label class="il-label">Descripción (opcional)</label>
+            <textarea class="form-control" id="new-routine-description" rows="2"></textarea>
+          </div>
+          <button type="submit" class="btn btn-il-accent w-100">Crear y añadir ejercicios</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: compartir -->
+<div class="modal fade" id="share-modal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" style="font-family: var(--il-font-display); text-transform:uppercase;">Compartir rutina</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body d-flex flex-column gap-2">
+        <button class="btn btn-il-outline" id="share-text-btn"><i class="bi bi-clipboard"></i> Copiar como texto (WhatsApp, etc.)</button>
+        <button class="btn btn-il-outline" id="share-link-btn"><i class="bi bi-link-45deg"></i> Generar link para otro usuario</button>
+        <div id="share-link-result" class="d-none">
+          <label class="il-label mt-2">Link generado</label>
+          <div class="input-group">
+            <input type="text" class="form-control form-control-sm" id="share-link-input" readonly />
+            <button class="btn btn-il-outline btn-sm" id="copy-link-btn"><i class="bi bi-clipboard"></i></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script type="module">
+  import { requireAuth } from "./js/auth.js";
+  import { renderShell } from "./js/shell.js";
+  import {
+    listRoutines,
+    createRoutine,
+    deleteRoutine,
+    duplicateRoutine,
+    getRoutineWithExercises,
+    copyRoutineToClipboard,
+    shareRoutineAsLink,
+    buildShareUrl,
+  } from "./js/routines.js";
+  import { showToast } from "./js/utils.js";
+  import { registerServiceWorker } from "./js/pwa.js";
+
+  registerServiceWorker();
+  const authSession = await requireAuth();
+  if (!authSession) throw new Error("no session");
+  renderShell({ page: "profile", title: "Rutinas" });
+
+  async function loadRoutines() {
+    const container = document.getElementById("routines-list");
+    try {
+      const routines = await listRoutines();
+      if (!routines.length) {
+        container.innerHTML = `<div class="il-empty"><i class="bi bi-journal-x"></i>Aún no tienes rutinas. Crea la primera con el botón +.</div>`;
+        return;
+      }
+      container.innerHTML = routines
+        .map(
+          (r) => `
+        <div class="il-card mb-2" data-id="${r.id}">
+          <div class="d-flex justify-content-between align-items-start">
+            <a href="routine-detail.html?id=${r.id}" class="text-decoration-none flex-fill" style="color: var(--il-ink);">
+              <div style="font-weight:600;">${r.name}</div>
+              ${r.description ? `<div class="il-muted" style="font-size:0.78rem;">${r.description}</div>` : ""}
+              <div class="il-muted" style="font-size:0.74rem;">${r.routine_exercises?.[0]?.count || 0} ejercicios</div>
+            </a>
+          </div>
+          <div class="d-flex gap-2 mt-2">
+            <button class="btn btn-il-outline btn-sm flex-fill duplicate-btn"><i class="bi bi-copy"></i> Duplicar</button>
+            <button class="btn btn-il-outline btn-sm flex-fill share-btn"><i class="bi bi-share"></i> Compartir</button>
+            <button class="btn btn-sm text-danger delete-btn" aria-label="Eliminar"><i class="bi bi-trash3"></i></button>
+          </div>
+        </div>`
+        )
+        .join("");
+
+      container.querySelectorAll(".duplicate-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = btn.closest("[data-id]").dataset.id;
+          try {
+            await duplicateRoutine(id);
+            showToast("Rutina duplicada.", "success");
+            loadRoutines();
+          } catch {
+            showToast("No se pudo duplicar.", "danger");
+          }
+        });
+      });
+
+      container.querySelectorAll(".delete-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = btn.closest("[data-id]").dataset.id;
+          if (!confirm("¿Eliminar esta rutina?")) return;
+          try {
+            await deleteRoutine(id);
+            showToast("Rutina eliminada.", "success");
+            loadRoutines();
+          } catch {
+            showToast("No se pudo eliminar.", "danger");
+          }
+        });
+      });
+
+      container.querySelectorAll(".share-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.closest("[data-id]").dataset.id;
+          openShareModal(id);
+        });
+      });
+    } catch (err) {
+      container.innerHTML = `<div class="text-danger text-center py-4">Error al cargar tus rutinas.</div>`;
+    }
+  }
+
+  // ---- Nueva rutina ----
+  const newRoutineModal = new bootstrap.Modal(document.getElementById("new-routine-modal"));
+  document.getElementById("new-routine-fab").addEventListener("click", () => newRoutineModal.show());
+
+  document.getElementById("new-routine-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = document.getElementById("new-routine-name").value.trim();
+    const description = document.getElementById("new-routine-description").value.trim();
+    if (!name) return;
+    try {
+      const routine = await createRoutine({ name, description: description || null });
+      window.location.href = `routine-detail.html?id=${routine.id}`;
+    } catch (err) {
+      showToast(err.message, "danger");
+    }
+  });
+
+  // ---- Compartir ----
+  const shareModal = new bootstrap.Modal(document.getElementById("share-modal"));
+  let shareTargetId = null;
+
+  function openShareModal(routineId) {
+    shareTargetId = routineId;
+    document.getElementById("share-link-result").classList.add("d-none");
+    document.getElementById("share-link-input").value = "";
+    shareModal.show();
+  }
+
+  document.getElementById("share-text-btn").addEventListener("click", async () => {
+    try {
+      const routine = await getRoutineWithExercises(shareTargetId);
+      await copyRoutineToClipboard(routine);
+      showToast("Rutina copiada al portapapeles.", "success");
+      shareModal.hide();
+    } catch (err) {
+      showToast("No se pudo copiar. Revisa los permisos del portapapeles.", "danger");
+    }
+  });
+
+  document.getElementById("share-link-btn").addEventListener("click", async () => {
+    try {
+      const routine = await getRoutineWithExercises(shareTargetId);
+      const shared = await shareRoutineAsLink(routine);
+      const url = buildShareUrl(shared.share_id);
+      document.getElementById("share-link-input").value = url;
+      document.getElementById("share-link-result").classList.remove("d-none");
+    } catch (err) {
+      showToast("No se pudo generar el link.", "danger");
+    }
+  });
+
+  document.getElementById("copy-link-btn").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(document.getElementById("share-link-input").value);
+      showToast("Link copiado.", "success");
+    } catch {
+      showToast("No se pudo copiar el link.", "danger");
+    }
+  });
+
+  loadRoutines();
+</script>
+</body>
+</html>

@@ -27,6 +27,18 @@
 
   <main class="il-main">
 
+    <!-- Control de descanso por defecto (aplica a toda la sesión hasta que se cambie) -->
+    <div class="il-card d-flex align-items-center justify-content-between py-2">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-stopwatch" style="font-size:1.1rem;"></i>
+        <span style="font-size:0.85rem; font-weight:600;">Descanso por defecto</span>
+      </div>
+      <div class="d-flex align-items-center gap-1">
+        <input type="number" min="10" step="5" class="form-control form-control-sm text-center il-num" id="default-rest-input" style="width:70px;" />
+        <span class="il-muted" style="font-size:0.78rem;">seg</span>
+      </div>
+    </div>
+
     <!-- Sesión -->
     <div class="il-card">
       <div class="row g-2 align-items-end">
@@ -38,13 +50,16 @@
           <span id="session-status" class="il-muted" style="font-size:0.78rem;"><i class="bi bi-circle"></i> Sin guardar</span>
         </div>
       </div>
-      <div class="mt-2">
+      <div class="mt-2 d-flex flex-wrap gap-2">
         <button class="btn btn-link btn-sm p-0 text-decoration-none" type="button" data-bs-toggle="collapse" data-bs-target="#notes-collapse">
-          <i class="bi bi-pencil-square"></i> Añadir nota de la sesión
+          <i class="bi bi-pencil-square"></i> Añadir nota
         </button>
-        <div class="collapse mt-2" id="notes-collapse">
-          <textarea class="form-control" id="session-notes" rows="2" placeholder="¿Cómo te sentiste? Sueño, energía, etc."></textarea>
-        </div>
+        <button class="btn btn-link btn-sm p-0 text-decoration-none" type="button" id="start-from-routine-btn">
+          <i class="bi bi-journal-bookmark"></i> Empezar desde rutina
+        </button>
+      </div>
+      <div class="collapse mt-2" id="notes-collapse">
+        <textarea class="form-control" id="session-notes" rows="2" placeholder="¿Cómo te sentiste? Sueño, energía, etc."></textarea>
       </div>
     </div>
 
@@ -56,14 +71,8 @@
         <circle class="il-timer-progress" id="timer-ring-progress" cx="70" cy="70" r="60"></circle>
       </svg>
       <div class="il-timer-label il-num" id="timer-label">01:30</div>
-      <div class="mb-2">
-        <label class="il-label" for="timer-duration">Duración por serie</label>
-        <input type="number" class="form-control form-control-sm mx-auto" id="timer-duration" style="max-width:140px;" min="10" step="10" value="90" />
-      </div>
+      <div class="il-muted mb-2" style="font-size:0.72rem;" id="timer-auto-hint">Se inicia solo al guardar una serie</div>
       <div class="d-flex justify-content-center gap-2 my-2 flex-wrap">
-        <button class="btn btn-il-outline btn-sm" data-preset="60">60s</button>
-        <button class="btn btn-il-outline btn-sm" data-preset="90">90s</button>
-        <button class="btn btn-il-outline btn-sm" data-preset="120">120s</button>
         <button class="btn btn-il-outline btn-sm" id="timer-add30">+30s</button>
       </div>
       <div class="d-flex justify-content-center gap-2">
@@ -95,8 +104,6 @@
 
   <nav id="il-bottom-nav"></nav>
 </div>
-<br>
-<br>
 
 <!-- Modal: elegir / crear ejercicio -->
 <div class="modal fade" id="exercise-modal" tabindex="-1">
@@ -122,16 +129,17 @@
             <label class="il-label">Nombre</label>
             <input type="text" class="form-control" id="custom-ex-name" placeholder="Ej. Press en banco declinado" />
           </div>
-          <div class="row g-2 mb-2">
-            <div class="col-6">
-              <label class="il-label">Grupo muscular</label>
-              <input type="text" class="form-control" id="custom-ex-group" placeholder="Ej. Pecho" list="muscle-groups-datalist" />
-              <datalist id="muscle-groups-datalist"></datalist>
-            </div>
-            <div class="col-6">
-              <label class="il-label">Equipo</label>
-              <input type="text" class="form-control" id="custom-ex-equipment" placeholder="Ej. Mancuerna" />
-            </div>
+          <div class="mb-2">
+            <label class="il-label">Músculos principales</label>
+            <div class="il-muscle-chips" id="custom-ex-primary-chips"></div>
+          </div>
+          <div class="mb-2">
+            <label class="il-label">Músculos secundarios (opcional)</label>
+            <div class="il-muscle-chips" id="custom-ex-secondary-chips"></div>
+          </div>
+          <div class="mb-2">
+            <label class="il-label">Equipo</label>
+            <input type="text" class="form-control" id="custom-ex-equipment" placeholder="Ej. Mancuerna" />
           </div>
           <div class="form-check mb-2">
             <input class="form-check-input" type="checkbox" id="custom-ex-unilateral" />
@@ -146,13 +154,29 @@
   </div>
 </div>
 
+<!-- Modal: empezar desde rutina -->
+<div class="modal fade" id="routine-picker-modal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-scrollable modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" style="font-family: var(--il-font-display); text-transform:uppercase;">Empezar desde rutina</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="routine-picker-list">
+        <div class="il-skeleton" style="height:60px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script type="module">
   import { requireAuth } from "./js/auth.js";
   import { renderShell } from "./js/shell.js";
   import { listExercises, listMuscleGroups, createCustomExercise } from "./js/exercises.js";
-  import { createSession, updateSession, addSet, deleteSet, getSessionWithSets, listRecentSessions, deleteSession } from "./js/sessions.js";
-  import { fmtDate, fmtDateShort, nowForInput, showToast } from "./js/utils.js";
+  import { createSession, updateSession, addSet, deleteSet, listRecentSessions, deleteSession } from "./js/sessions.js";
+  import { listRoutines, getRoutineWithExercises } from "./js/routines.js";
+  import { fmtDate, nowForInput, showToast, buildMuscleChips, getSelectedMuscles, MUSCLE_LABELS } from "./js/utils.js";
   import { registerServiceWorker } from "./js/pwa.js";
 
   registerServiceWorker();
@@ -164,7 +188,7 @@
   // Estado
   // ---------------------------------------------------------------------
   let currentSessionId = null;
-  /** @type {Map<string, {exerciseId:string, name:string, isUnilateral:boolean, sets:any[]}>} */
+  /** @type {Map<string, {exerciseId:string, name:string, isUnilateral:boolean, sets:any[], targetHint?:string, targetWeight?:number}>} */
   const sessionExercises = new Map();
 
   const dateInput = document.getElementById("session-date");
@@ -193,17 +217,14 @@
     }
   });
 
-  document.getElementById("session-notes").addEventListener(
-    "blur",
-    async () => {
-      if (!currentSessionId) return;
-      try {
-        await updateSession(currentSessionId, { notes: document.getElementById("session-notes").value || null });
-      } catch (err) {
-        showToast("No se pudo guardar la nota.", "danger");
-      }
+  document.getElementById("session-notes").addEventListener("blur", async () => {
+    if (!currentSessionId) return;
+    try {
+      await updateSession(currentSessionId, { notes: document.getElementById("session-notes").value || null });
+    } catch (err) {
+      showToast("No se pudo guardar la nota.", "danger");
     }
-  );
+  });
 
   // ---------------------------------------------------------------------
   // Render de ejercicios de la sesión
@@ -228,6 +249,9 @@
     const unilateralBadge = ex.isUnilateral
       ? `<span class="il-badge-unilateral"><i class="bi bi-arrow-left-right"></i> Por mancuerna</span>`
       : "";
+    const targetHintHtml = ex.targetHint
+      ? `<div class="il-muted" style="font-size:0.74rem;"><i class="bi bi-journal-bookmark"></i> Objetivo: ${ex.targetHint}</div>`
+      : "";
 
     const rows = ex.sets
       .map((s, i) => {
@@ -249,11 +273,17 @@
       })
       .join("");
 
+    // Peso persistente: pre-llena con el peso de la última serie de este
+    // ejercicio en la sesión; si no hay series aún y viene de una rutina,
+    // usa el peso objetivo prescrito.
+    const lastWeight = ex.sets.length ? ex.sets[ex.sets.length - 1].weight_lb : ex.targetWeight ?? "";
+
     wrap.innerHTML = `
       <div class="d-flex justify-content-between align-items-start mb-1">
         <div>
           <div style="font-weight:600;">${ex.name}</div>
           ${unilateralBadge}
+          ${targetHintHtml}
         </div>
         <button class="btn btn-sm text-danger remove-exercise-btn" aria-label="Quitar ejercicio"><i class="bi bi-x-lg"></i></button>
       </div>
@@ -261,7 +291,7 @@
       <form class="add-set-form row g-2 align-items-end mt-2">
         <div class="col-5">
           <label class="il-label mb-1">${ex.isUnilateral ? "Peso/lado (lb)" : "Peso (lb)"}</label>
-          <input type="number" step="0.5" min="0" class="form-control form-control-sm set-weight" required />
+          <input type="number" step="0.5" min="0" class="form-control form-control-sm set-weight" value="${lastWeight}" required />
         </div>
         <div class="col-4">
           <label class="il-label mb-1">Reps</label>
@@ -310,7 +340,7 @@
         try {
           await deleteSet(setId);
           ex.sets = ex.sets.filter((s) => s.id !== setId);
-          renumberAndRender(ex);
+          renderExerciseList();
         } catch {
           showToast("No se pudo eliminar la serie.", "danger");
         }
@@ -339,18 +369,10 @@
           notes: notesVal || null,
         });
         ex.sets.push(newSet);
-        renumberAndRender(ex);
-        e.target.reset();
-        const lastWeight = ex.sets[ex.sets.length - 1]?.weight_lb;
-        if (lastWeight !== undefined) {
-          wrap.querySelector(".set-weight").value = lastWeight;
-        }
-        wrap.querySelector(".set-weight").focus();
-        if (!timerRunning) {
-          timerRemaining = timerDuration;
-          updateTimerUI();
-          startTimer();
-        }
+        renderExerciseList();
+
+        // Mejora UX #1: el cronómetro de descanso arranca solo al guardar.
+        resetAndStartTimer();
       } catch (err) {
         showToast("No se pudo guardar la serie.", "danger");
       }
@@ -359,17 +381,12 @@
     return wrap;
   }
 
-  function renumberAndRender(ex) {
-    // Vuelve a numerar localmente (set_number en DB queda como historial, no crítico reordenar)
-    renderExerciseList();
-  }
-
   // ---------------------------------------------------------------------
   // Modal: catálogo de ejercicios
   // ---------------------------------------------------------------------
   const exerciseModalEl = document.getElementById("exercise-modal");
   const exerciseModal = new bootstrap.Modal(exerciseModalEl);
-  let allMuscleGroups = [];
+  let chipsBuilt = false;
 
   document.getElementById("add-exercise-btn").addEventListener("click", async () => {
     exerciseModal.show();
@@ -377,16 +394,15 @@
   });
 
   async function loadCatalog() {
-    if (allMuscleGroups.length === 0) {
-      try {
-        allMuscleGroups = await listMuscleGroups();
-        const groupSelect = document.getElementById("exercise-filter-group");
-        const datalist = document.getElementById("muscle-groups-datalist");
-        allMuscleGroups.forEach((g) => {
-          groupSelect.insertAdjacentHTML("beforeend", `<option value="${g}">${g}</option>`);
-          datalist.insertAdjacentHTML("beforeend", `<option value="${g}"></option>`);
-        });
-      } catch {}
+    if (!chipsBuilt) {
+      const groups = listMuscleGroups();
+      const groupSelect = document.getElementById("exercise-filter-group");
+      groups.forEach((g) => {
+        groupSelect.insertAdjacentHTML("beforeend", `<option value="${g}">${MUSCLE_LABELS[g]}</option>`);
+      });
+      buildMuscleChips(document.getElementById("custom-ex-primary-chips"), []);
+      buildMuscleChips(document.getElementById("custom-ex-secondary-chips"), []);
+      chipsBuilt = true;
     }
     await refreshCatalogList();
   }
@@ -395,7 +411,7 @@
     const search = document.getElementById("exercise-search").value.trim();
     const group = document.getElementById("exercise-filter-group").value;
     const listEl = document.getElementById("exercise-catalog-list");
-    listEl.innerHTML = `<div class="il-skeleton" style="height:40px;" class="mb-2"></div>`;
+    listEl.innerHTML = `<div class="il-skeleton" style="height:40px;"></div>`;
     try {
       const exercises = await listExercises({ search: search || null, muscleGroup: group || null });
       if (!exercises.length) {
@@ -403,17 +419,18 @@
         return;
       }
       listEl.innerHTML = exercises
-        .map(
-          (ex) => `
+        .map((ex) => {
+          const muscles = (ex.primary_muscles || []).map((m) => MUSCLE_LABELS[m] || m).join(", ");
+          return `
         <button type="button" class="btn w-100 text-start d-flex justify-content-between align-items-center py-2 catalog-item"
                 style="border-bottom:1px solid var(--il-border); border-radius:0;" data-id="${ex.id}" data-name="${ex.name}" data-unilateral="${ex.is_unilateral}">
           <span>
             <div>${ex.name}</div>
-            <div class="il-muted" style="font-size:0.72rem;">${ex.muscle_group} · ${ex.equipment}</div>
+            <div class="il-muted" style="font-size:0.72rem;">${muscles} · ${ex.equipment}</div>
           </span>
           ${ex.is_unilateral ? '<i class="bi bi-arrow-left-right il-muted"></i>' : ""}
-        </button>`
-        )
+        </button>`;
+        })
         .join("");
       listEl.querySelectorAll(".catalog-item").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -434,35 +451,93 @@
 
   document.getElementById("custom-ex-save").addEventListener("click", async () => {
     const name = document.getElementById("custom-ex-name").value.trim();
-    const group = document.getElementById("custom-ex-group").value.trim();
+    const primaryMuscles = getSelectedMuscles(document.getElementById("custom-ex-primary-chips"));
+    const secondaryMuscles = getSelectedMuscles(document.getElementById("custom-ex-secondary-chips"));
     const equipment = document.getElementById("custom-ex-equipment").value.trim();
     const isUnilateral = document.getElementById("custom-ex-unilateral").checked;
-    if (!name || !group || !equipment) {
-      showToast("Completa nombre, grupo muscular y equipo.", "danger");
+    if (!name || !primaryMuscles.length || !equipment) {
+      showToast("Completa nombre, al menos un músculo principal y equipo.", "danger");
       return;
     }
     try {
-      const created = await createCustomExercise({ name, muscleGroup: group, equipment, isUnilateral });
+      const created = await createCustomExercise({ name, primaryMuscles, secondaryMuscles, equipment, isUnilateral });
       addExerciseToSession({ exerciseId: created.id, name: created.name, isUnilateral: created.is_unilateral });
       exerciseModal.hide();
       document.getElementById("custom-ex-name").value = "";
-      document.getElementById("custom-ex-group").value = "";
       document.getElementById("custom-ex-equipment").value = "";
       document.getElementById("custom-ex-unilateral").checked = false;
+      buildMuscleChips(document.getElementById("custom-ex-primary-chips"), []);
+      buildMuscleChips(document.getElementById("custom-ex-secondary-chips"), []);
       showToast("Ejercicio creado.", "success");
     } catch (err) {
       showToast(err.message, "danger");
     }
   });
 
-  function addExerciseToSession({ exerciseId, name, isUnilateral }) {
+  function addExerciseToSession({ exerciseId, name, isUnilateral, targetHint, targetWeight }) {
     if (sessionExercises.has(exerciseId)) {
       showToast("Ese ejercicio ya está en tu sesión de hoy.", "info");
       return;
     }
-    sessionExercises.set(exerciseId, { exerciseId, name, isUnilateral, sets: [] });
+    sessionExercises.set(exerciseId, { exerciseId, name, isUnilateral, sets: [], targetHint, targetWeight });
     renderExerciseList();
   }
+
+  // ---------------------------------------------------------------------
+  // Empezar desde rutina
+  // ---------------------------------------------------------------------
+  const routinePickerEl = document.getElementById("routine-picker-modal");
+  const routinePickerModal = new bootstrap.Modal(routinePickerEl);
+
+  document.getElementById("start-from-routine-btn").addEventListener("click", async () => {
+    routinePickerModal.show();
+    const listEl = document.getElementById("routine-picker-list");
+    listEl.innerHTML = `<div class="il-skeleton" style="height:60px;"></div>`;
+    try {
+      const routines = await listRoutines();
+      if (!routines.length) {
+        listEl.innerHTML = `<div class="il-empty py-2"><i class="bi bi-journal-x"></i>No tienes rutinas guardadas. Créalas en la sección Rutinas.</div>`;
+        return;
+      }
+      listEl.innerHTML = routines
+        .map(
+          (r) => `
+        <button type="button" class="btn w-100 text-start d-flex justify-content-between align-items-center py-2 routine-pick-item" data-id="${r.id}"
+                style="border-bottom:1px solid var(--il-border); border-radius:0;">
+          <span>
+            <div>${r.name}</div>
+            <div class="il-muted" style="font-size:0.72rem;">${r.routine_exercises?.[0]?.count || 0} ejercicios</div>
+          </span>
+          <i class="bi bi-chevron-right il-muted"></i>
+        </button>`
+        )
+        .join("");
+      listEl.querySelectorAll(".routine-pick-item").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          try {
+            const full = await getRoutineWithExercises(btn.dataset.id);
+            full.exercises.forEach((re) => {
+              const ex = re.exercises;
+              if (!ex) return;
+              addExerciseToSession({
+                exerciseId: ex.id,
+                name: ex.name,
+                isUnilateral: ex.is_unilateral,
+                targetHint: `${re.target_sets}x${re.target_reps}${re.target_weight_lb ? " @ " + re.target_weight_lb + " lb" : ""}`,
+                targetWeight: re.target_weight_lb || undefined,
+              });
+            });
+            routinePickerModal.hide();
+            showToast(`Rutina "${full.name}" cargada.`, "success");
+          } catch {
+            showToast("No se pudo cargar la rutina.", "danger");
+          }
+        });
+      });
+    } catch {
+      listEl.innerHTML = `<div class="text-danger text-center py-3">Error al cargar tus rutinas.</div>`;
+    }
+  });
 
   // ---------------------------------------------------------------------
   // Cronómetro de descanso
@@ -473,11 +548,23 @@
   ringEl.style.strokeDasharray = `${CIRCUMFERENCE}`;
   ringEl.style.strokeDashoffset = `0`;
 
-  let timerDuration = 90;
-  let timerRemaining = 90;
+  const defaultRestInput = document.getElementById("default-rest-input");
+  let timerDuration = parseInt(localStorage.getItem("il-rest-duration") || "90", 10);
+  defaultRestInput.value = timerDuration;
+  let timerRemaining = timerDuration;
   let timerInterval = null;
   let timerRunning = false;
-  const timerDurationInput = document.getElementById("timer-duration");
+
+  defaultRestInput.addEventListener("change", () => {
+    const val = parseInt(defaultRestInput.value, 10);
+    if (Number.isNaN(val) || val < 5) return;
+    timerDuration = val;
+    localStorage.setItem("il-rest-duration", String(val));
+    if (!timerRunning) {
+      timerRemaining = timerDuration;
+      updateTimerUI();
+    }
+  });
 
   function fmtTime(sec) {
     const s = Math.max(0, Math.round(sec));
@@ -489,13 +576,7 @@
   function updateTimerUI() {
     document.getElementById("timer-label").textContent = fmtTime(timerRemaining);
     const progress = timerDuration > 0 ? timerRemaining / timerDuration : 0;
-    ringEl.style.strokeDashoffset = `${CIRCUMFERENCE * (1 - progress)}`;
-  }
-
-  function applyTimerDuration(nextDuration) {
-    timerDuration = Math.max(10, Number(nextDuration) || 90);
-    timerRemaining = timerDuration;
-    updateTimerUI();
+    ringEl.style.strokeDashoffset = `${CIRCUMFERENCE * (1 - Math.min(1, progress))}`;
   }
   updateTimerUI();
 
@@ -548,7 +629,12 @@
     document.getElementById("timer-toggle").innerHTML = `<i class="bi bi-play-fill"></i> Iniciar`;
   }
 
-  timerDurationInput.addEventListener("change", () => applyTimerDuration(timerDurationInput.value));
+  /** Se llama automáticamente al guardar una serie (mejora UX #1). */
+  function resetAndStartTimer() {
+    timerRemaining = timerDuration;
+    updateTimerUI();
+    startTimer();
+  }
 
   document.getElementById("timer-toggle").addEventListener("click", () => {
     if (timerRemaining <= 0) timerRemaining = timerDuration;
@@ -561,19 +647,11 @@
   });
   document.getElementById("timer-add30").addEventListener("click", () => {
     timerRemaining += 30;
-    timerDuration = Math.max(timerDuration, timerRemaining);
     updateTimerUI();
-  });
-  document.querySelectorAll("[data-preset]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      pauseTimer();
-      timerDurationInput.value = btn.dataset.preset;
-      applyTimerDuration(btn.dataset.preset);
-    });
   });
 
   // ---------------------------------------------------------------------
-  // Entrenamientos recientes
+  // Entrenamientos recientes (clickeables -> detalle)
   // ---------------------------------------------------------------------
   async function loadRecentSessions() {
     const container = document.getElementById("recent-sessions");
@@ -587,10 +665,10 @@
         .map(
           (s) => `
         <div class="il-card d-flex justify-content-between align-items-center py-2 px-3 mb-2">
-          <div>
+          <a href="session-detail.html?id=${s.id}" class="text-decoration-none flex-fill" style="color: var(--il-ink);">
             <div class="il-num">${fmtDate(s.date)}</div>
             <div class="il-muted" style="font-size:0.75rem;">${s.workout_sets?.[0]?.count || 0} series ${s.notes ? "· " + s.notes.slice(0, 40) : ""}</div>
-          </div>
+          </a>
           <button class="btn btn-sm text-danger delete-session-btn" data-id="${s.id}" aria-label="Eliminar"><i class="bi bi-trash3"></i></button>
         </div>`
         )

@@ -67,7 +67,7 @@ export async function getSessionWithSets(sessionId) {
 
   const { data: sets, error: setsError } = await supabase
     .from("workout_sets")
-    .select("*, exercises(id, name, is_unilateral, primary_muscles, secondary_muscles)")
+    .select("*, exercises(id, name, is_unilateral, muscle_group)")
     .eq("session_id", sessionId)
     .order("set_number", { ascending: true });
   if (setsError) throw setsError;

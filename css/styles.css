@@ -244,50 +244,6 @@ a { color: var(--il-accent); }
 .il-plate--sm { --plate-size: 56px; }
 .il-plate--sm .il-plate-value { font-size: 0.92rem; }
 
-/* ============================== Volumen semanal ========================= */
-
-.il-volume-ring {
-  position: relative;
-  width: 96px;
-  height: 96px;
-}
-
-.il-volume-ring svg {
-  width: 100%;
-  height: 100%;
-  transform: rotate(-90deg);
-}
-
-.il-volume-ring .track,
-.il-volume-ring .progress {
-  fill: none;
-  stroke-width: 10;
-}
-
-.il-volume-ring .track {
-  stroke: var(--il-border);
-}
-
-.il-volume-ring .progress {
-  stroke: var(--il-accent-2);
-  stroke-linecap: round;
-  transition: stroke-dashoffset 0.25s ease;
-}
-
-.il-volume-ring.over .progress {
-  stroke: var(--il-accent);
-}
-
-.il-volume-center {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-}
-
 /* ============================== Buttons =================================== */
 
 .btn-il-accent {
@@ -501,6 +457,124 @@ a { color: var(--il-accent); }
 @keyframes il-shimmer {
   0% { background-position: 100% 50%; }
   100% { background-position: 0 50%; }
+}
+
+/* ============================== Volume rings (v2) =========================== */
+
+.il-vol-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6rem;
+}
+
+.il-vol-card {
+  background: var(--il-surface);
+  border: 1px solid var(--il-border);
+  border-radius: var(--il-radius-sm);
+  padding: 0.6rem 0.3rem 0.7rem;
+  text-align: center;
+}
+
+.il-vol-ring-wrap {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  margin: 0 auto;
+}
+
+.il-vol-track { fill: none; stroke: var(--il-border); }
+.il-vol-progress {
+  fill: none;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+  transition: stroke-dashoffset 0.4s ease;
+}
+
+.il-vol-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.il-vol-value { font-size: 1.15rem; }
+
+.il-vol-exceeded-badge {
+  color: var(--il-accent-2);
+  font-size: 0.7rem;
+  margin-top: 1px;
+}
+
+.il-vol-name {
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  margin-top: 0.35rem;
+  color: var(--il-ink);
+}
+
+.il-vol-range {
+  font-size: 0.68rem;
+  color: var(--il-muted);
+}
+
+/* ============================== Routines / list rows (v2) =================== */
+
+.il-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--il-border);
+}
+.il-list-row:last-child { border-bottom: none; }
+
+.il-drag-handle-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.il-drag-handle-group .btn { padding: 0 0.35rem; line-height: 1; }
+
+.il-level-select-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--il-border);
+}
+.il-level-select-row:last-child { border-bottom: none; }
+.il-level-select-row select { width: auto; min-height: 38px; font-size: 0.82rem; }
+
+/* ---- Muscle chip picker (v2) ---- */
+.il-muscle-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.il-muscle-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--il-border);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--il-muted);
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.12s ease;
+}
+.il-muscle-chip.active {
+  border-color: var(--il-accent);
+  color: var(--il-accent-ink);
+  background: var(--il-accent);
 }
 
 .toast-container { z-index: 50; }

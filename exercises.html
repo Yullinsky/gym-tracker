@@ -32,6 +32,9 @@
         <option value="">Todos los grupos musculares</option>
       </select>
     </div>
+    <p class="il-muted mt-2 mb-0" style="font-size:0.74rem;">
+      <i class="bi bi-info-circle"></i> Un ejercicio con más de un músculo principal (ej. peso muerto) aparece en cada uno de esos grupos.
+    </p>
 
     <div id="exercise-groups" class="mt-3"></div>
   </main>
@@ -42,7 +45,7 @@
 
 <!-- Modal: crear / editar ejercicio -->
 <div class="modal fade" id="ex-form-modal" tabindex="-1">
-  <div class="modal-dialog modal-dialog-centered">
+  <div class="modal-dialog modal-dialog-scrollable modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title" id="ex-form-title" style="font-family: var(--il-font-display); text-transform:uppercase;">Nuevo ejercicio</h5>
@@ -55,16 +58,17 @@
             <label class="il-label">Nombre</label>
             <input type="text" class="form-control" id="ex-form-name" required />
           </div>
-          <div class="row g-2 mb-2">
-            <div class="col-6">
-              <label class="il-label">Grupo muscular</label>
-              <input type="text" class="form-control" id="ex-form-group" list="group-datalist" required />
-              <datalist id="group-datalist"></datalist>
-            </div>
-            <div class="col-6">
-              <label class="il-label">Equipo</label>
-              <input type="text" class="form-control" id="ex-form-equipment" required />
-            </div>
+          <div class="mb-2">
+            <label class="il-label">Músculos principales</label>
+            <div class="il-muscle-chips" id="ex-form-primary-chips"></div>
+          </div>
+          <div class="mb-2">
+            <label class="il-label">Músculos secundarios (opcional)</label>
+            <div class="il-muscle-chips" id="ex-form-secondary-chips"></div>
+          </div>
+          <div class="mb-2">
+            <label class="il-label">Equipo</label>
+            <input type="text" class="form-control" id="ex-form-equipment" required />
           </div>
           <div class="form-check mb-3">
             <input class="form-check-input" type="checkbox" id="ex-form-unilateral" />
@@ -81,10 +85,10 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script type="module">
-  import { requireAuth, getSession } from "./js/auth.js";
+  import { requireAuth } from "./js/auth.js";
   import { renderShell } from "./js/shell.js";
-  import { listExercises, listMuscleGroups, createCustomExercise, updateExercise, deleteExercise, MUSCLE_GROUPS, formatMuscleList, normalizeMuscleKey, getExerciseMuscleKeys } from "./js/exercises.js";
-  import { showToast, debounce } from "./js/utils.js";
+  import { listExercises, listMuscleGroups, groupExercisesByPrimaryMuscle, createCustomExercise, updateExercise, deleteExercise } from "./js/exercises.js";
+  import { showToast, debounce, buildMuscleChips, getSelectedMuscles, MUSCLE_LABELS } from "./js/utils.js";
   import { registerServiceWorker } from "./js/pwa.js";
 
   registerServiceWorker();
@@ -97,12 +101,9 @@
   const groupFilter = document.getElementById("group-filter");
   const groupsContainer = document.getElementById("exercise-groups");
 
-  async function loadGroups() {
-    try {
-      const groups = await listMuscleGroups();
-      groupFilter.insertAdjacentHTML("beforeend", groups.map((g) => `<option value="${g}">${MUSCLE_GROUPS[g] || g}</option>`).join(""));
-      document.getElementById("group-datalist").innerHTML = groups.map((g) => `<option value="${MUSCLE_GROUPS[g] || g}"></option>`).join("");
-    } catch {}
+  function loadGroupFilterOptions() {
+    const groups = listMuscleGroups();
+    groupFilter.insertAdjacentHTML("beforeend", groups.map((g) => `<option value="${g}">${MUSCLE_LABELS[g]}</option>`).join(""));
   }
 
   async function loadList() {
@@ -116,28 +117,24 @@
         groupsContainer.innerHTML = `<div class="il-empty"><i class="bi bi-search"></i>Sin resultados.</div>`;
         return;
       }
-      const byGroup = {};
-      exercises.forEach((e) => {
-        const [groupKey] = getExerciseMuscleKeys(e);
-        const group = groupKey || "other";
-        (byGroup[group] ||= []).push(e);
-      });
+      const byGroup = groupExercisesByPrimaryMuscle(exercises);
+      const orderedGroups = listMuscleGroups().filter((g) => byGroup[g]);
 
-      groupsContainer.innerHTML = Object.entries(byGroup)
+      groupsContainer.innerHTML = orderedGroups
         .map(
-          ([group, list]) => `
+          (group) => `
         <div class="mb-3">
-          <div class="il-eyebrow mb-1">${MUSCLE_GROUPS[group] || group}</div>
+          <div class="il-eyebrow mb-1">${MUSCLE_LABELS[group] || group}</div>
           <div class="il-card p-0">
-            ${list
+            ${byGroup[group]
               .map(
                 (ex) => `
               <div class="d-flex justify-content-between align-items-center px-3 py-2" style="border-bottom:1px solid var(--il-border);" data-id="${ex.id}">
                 <div>
                   <div>${ex.name}</div>
                   <div class="il-muted" style="font-size:0.72rem;">
-                    ${formatMuscleList(ex.primary_muscles || [], ex.secondary_muscles || []) || ex.muscle_group || "—"}
-                    ${ex.equipment ? ` · ${ex.equipment}` : ""}
+                    ${ex.equipment}
+                    ${ex.secondary_muscles?.length ? " · sec: " + ex.secondary_muscles.map((m) => MUSCLE_LABELS[m] || m).join(", ") : ""}
                     ${ex.is_unilateral ? ' · <i class="bi bi-arrow-left-right"></i> por lado' : ""}
                     ${!ex.is_custom ? " · catálogo" : ""}
                   </div>
@@ -193,13 +190,13 @@
   const modal = new bootstrap.Modal(modalEl);
 
   function openForm(exercise = null) {
-    const [primaryKey] = getExerciseMuscleKeys(exercise);
     document.getElementById("ex-form-title").textContent = exercise ? "Editar ejercicio" : "Nuevo ejercicio";
     document.getElementById("ex-form-id").value = exercise?.id || "";
     document.getElementById("ex-form-name").value = exercise?.name || "";
-    document.getElementById("ex-form-group").value = primaryKey ? MUSCLE_GROUPS[primaryKey] || primaryKey : "";
     document.getElementById("ex-form-equipment").value = exercise?.equipment || "";
     document.getElementById("ex-form-unilateral").checked = exercise?.is_unilateral || false;
+    buildMuscleChips(document.getElementById("ex-form-primary-chips"), exercise?.primary_muscles || []);
+    buildMuscleChips(document.getElementById("ex-form-secondary-chips"), exercise?.secondary_muscles || []);
     modal.show();
   }
 
@@ -209,24 +206,22 @@
     e.preventDefault();
     const id = document.getElementById("ex-form-id").value;
     const name = document.getElementById("ex-form-name").value.trim();
-    const muscleGroup = document.getElementById("ex-form-group").value.trim();
-    const normalizedMuscleGroup = normalizeMuscleKey(muscleGroup);
+    const primaryMuscles = getSelectedMuscles(document.getElementById("ex-form-primary-chips"));
+    const secondaryMuscles = getSelectedMuscles(document.getElementById("ex-form-secondary-chips"));
     const equipment = document.getElementById("ex-form-equipment").value.trim();
     const isUnilateral = document.getElementById("ex-form-unilateral").checked;
 
+    if (!name || !primaryMuscles.length || !equipment) {
+      showToast("Completa nombre, al menos un músculo principal y equipo.", "danger");
+      return;
+    }
+
     try {
       if (id) {
-        await updateExercise(id, {
-          name,
-          muscle_group: normalizedMuscleGroup || null,
-          primary_muscles: normalizedMuscleGroup ? [normalizedMuscleGroup] : [],
-          secondary_muscles: [],
-          equipment,
-          is_unilateral: isUnilateral,
-        });
+        await updateExercise(id, { name, primary_muscles: primaryMuscles, secondary_muscles: secondaryMuscles, equipment, is_unilateral: isUnilateral });
         showToast("Ejercicio actualizado.", "success");
       } else {
-        await createCustomExercise({ name, muscleGroup: normalizedMuscleGroup, equipment, isUnilateral });
+        await createCustomExercise({ name, primaryMuscles, secondaryMuscles, equipment, isUnilateral });
         showToast("Ejercicio creado.", "success");
       }
       modal.hide();
@@ -236,7 +231,7 @@
     }
   });
 
-  await loadGroups();
+  loadGroupFilterOptions();
   await loadList();
 </script>
 </body>

@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Iron Ledger — Admin</title>
+<meta name="theme-color" content="#14171a" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<link rel="icon" href="icons/icon-192.png" />
+<script>
+  (function () {
+    var t = localStorage.getItem("il-theme") || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.setAttribute("data-bs-theme", t);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+<link href="css/styles.css" rel="stylesheet" />
+</head>
+<body>
+
+<div class="il-app">
+  <header id="il-header"></header>
+
+  <main class="il-main" style="padding-bottom: 5rem;">
+    <div id="not-admin-warning" class="il-empty d-none">
+      <i class="bi bi-shield-lock"></i>No tienes permisos de administrador.
+    </div>
+
+    <div id="admin-content" class="d-none">
+      <ul class="nav nav-pills mb-3" style="font-size:0.82rem;">
+        <li class="nav-item"><button class="nav-link active" id="tab-custom-btn" data-bs-toggle="pill" data-bs-target="#tab-custom">Ejercicios custom</button></li>
+        <li class="nav-item"><button class="nav-link" id="tab-global-btn" data-bs-toggle="pill" data-bs-target="#tab-global">Catálogo global</button></li>
+      </ul>
+
+      <div class="tab-content">
+        <div class="tab-pane fade show active" id="tab-custom">
+          <p class="il-muted mb-2" style="font-size:0.78rem;">
+            Ejercicios creados por usuarios, con veces usado (nº de series registradas). Útil para detectar cuáles conviene promover al catálogo global.
+          </p>
+          <div id="custom-exercises-list">
+            <div class="il-skeleton" style="height:150px;"></div>
+          </div>
+        </div>
+
+        <div class="tab-pane fade" id="tab-global">
+          <button class="btn btn-il-accent btn-sm mb-2" id="new-global-ex-btn"><i class="bi bi-plus-lg"></i> Nuevo ejercicio global</button>
+          <div id="global-exercises-list">
+            <div class="il-skeleton" style="height:150px;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <nav id="il-bottom-nav"></nav>
+</div>
+
+<!-- Modal: crear/editar ejercicio global -->
+<div class="modal fade" id="global-ex-modal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-scrollable modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="global-ex-modal-title" style="font-family: var(--il-font-display); text-transform:uppercase;">Ejercicio global</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="global-ex-form">
+          <input type="hidden" id="global-ex-id" />
+          <div class="mb-2">
+            <label class="il-label">Nombre</label>
+            <input type="text" class="form-control" id="global-ex-name" required />
+          </div>
+          <div class="mb-2">
+            <label class="il-label">Músculos principales</label>
+            <div class="il-muscle-chips" id="global-ex-primary-chips"></div>
+          </div>
+          <div class="mb-2">
+            <label class="il-label">Músculos secundarios</label>
+            <div class="il-muscle-chips" id="global-ex-secondary-chips"></div>
+          </div>
+          <div class="mb-2">
+            <label class="il-label">Equipo</label>
+            <input type="text" class="form-control" id="global-ex-equipment" required />
+          </div>
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="global-ex-unilateral" />
+            <label class="form-check-label" for="global-ex-unilateral" style="font-size:0.85rem;">Es unilateral</label>
+          </div>
+          <button type="submit" class="btn btn-il-accent w-100">Guardar</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script type="module">
+  import { requireAuth, getProfile } from "./js/auth.js";
+  import { renderShell } from "./js/shell.js";
+  import { supabase } from "./js/supabaseClient.js";
+  import { listExercises, createGlobalExercise, updateExercise, deleteExercise, promoteToGlobal } from "./js/exercises.js";
+  import { showToast, buildMuscleChips, getSelectedMuscles, MUSCLE_LABELS } from "./js/utils.js";
+  import { registerServiceWorker } from "./js/pwa.js";
+
+  registerServiceWorker();
+  const authSession = await requireAuth();
+  if (!authSession) throw new Error("no session");
+  renderShell({ page: "profile", title: "Admin" });
+
+  const profile = await getProfile();
+  if (!profile?.is_admin) {
+    document.getElementById("not-admin-warning").classList.remove("d-none");
+    throw new Error("not admin");
+  }
+  document.getElementById("admin-content").classList.remove("d-none");
+
+  // ---------------------------------------------------------------------
+  // Tab 1: ejercicios custom de usuarios, con conteo de uso
+  // ---------------------------------------------------------------------
+  async function loadCustomExercises() {
+    const container = document.getElementById("custom-exercises-list");
+    try {
+      const { data: exercises, error } = await supabase
+        .from("exercises")
+        .select("*, workout_sets(count)")
+        .eq("is_custom", true)
+        .order("name");
+      if (error) throw error;
+
+      if (!exercises.length) {
+        container.innerHTML = `<div class="il-empty py-3"><i class="bi bi-inbox"></i>No hay ejercicios custom todavía.</div>`;
+        return;
+      }
+
+      container.innerHTML = exercises
+        .map(
+          (ex) => `
+        <div class="il-card mb-2" data-id="${ex.id}">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <div style="font-weight:600;">${ex.name}</div>
+              <div class="il-muted" style="font-size:0.74rem;">
+                ${(ex.primary_muscles || []).map((m) => MUSCLE_LABELS[m] || m).join(", ")} · ${ex.equipment}
+              </div>
+            </div>
+            <span class="badge text-bg-secondary">${ex.workout_sets?.[0]?.count || 0} usos</span>
+          </div>
+          <button class="btn btn-il-outline btn-sm w-100 mt-2 promote-btn"><i class="bi bi-arrow-up-circle"></i> Promover a catálogo global</button>
+        </div>`
+        )
+        .join("");
+
+      container.querySelectorAll(".promote-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = btn.closest("[data-id]").dataset.id;
+          if (!confirm("¿Promover este ejercicio al catálogo global? Será visible para todos los usuarios.")) return;
+          try {
+            await promoteToGlobal(id);
+            showToast("Ejercicio promovido al catálogo global.", "success");
+            loadCustomExercises();
+          } catch (err) {
+            showToast(err.message, "danger");
+          }
+        });
+      });
+    } catch (err) {
+      container.innerHTML = `<div class="text-danger text-center py-4">Error al cargar ejercicios custom.</div>`;
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // Tab 2: catálogo global — crear / editar / eliminar
+  // ---------------------------------------------------------------------
+  const globalModal = new bootstrap.Modal(document.getElementById("global-ex-modal"));
+
+  async function loadGlobalExercises() {
+    const container = document.getElementById("global-exercises-list");
+    try {
+      const exercises = await listExercises();
+      const global = exercises.filter((e) => !e.is_custom);
+      container.innerHTML = global
+        .map(
+          (ex) => `
+        <div class="d-flex justify-content-between align-items-center px-1 py-2" style="border-bottom:1px solid var(--il-border);" data-id="${ex.id}">
+          <div>
+            <div>${ex.name}</div>
+            <div class="il-muted" style="font-size:0.72rem;">${(ex.primary_muscles || []).map((m) => MUSCLE_LABELS[m] || m).join(", ")} · ${ex.equipment}</div>
+          </div>
+          <div class="d-flex gap-1">
+            <button class="btn btn-sm btn-icon edit-global-btn" style="width:36px;height:36px;" aria-label="Editar"><i class="bi bi-pencil"></i></button>
+            <button class="btn btn-sm btn-icon text-danger delete-global-btn" style="width:36px;height:36px;" aria-label="Eliminar"><i class="bi bi-trash3"></i></button>
+          </div>
+        </div>`
+        )
+        .join("");
+
+      const byId = new Map(global.map((e) => [e.id, e]));
+      container.querySelectorAll(".edit-global-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => openGlobalForm(byId.get(e.target.closest("[data-id]").dataset.id)));
+      });
+      container.querySelectorAll(".delete-global-btn").forEach((btn) => {
+        btn.addEventListener("click", async (e) => {
+          const id = e.target.closest("[data-id]").dataset.id;
+          if (!confirm("¿Eliminar este ejercicio del catálogo global? Si tiene series registradas no podrá eliminarse.")) return;
+          try {
+            await deleteExercise(id);
+            showToast("Ejercicio eliminado.", "success");
+            loadGlobalExercises();
+          } catch {
+            showToast("No se pudo eliminar: puede tener series registradas.", "danger");
+          }
+        });
+      });
+    } catch (err) {
+      container.innerHTML = `<div class="text-danger text-center py-4">Error al cargar el catálogo.</div>`;
+    }
+  }
+
+  function openGlobalForm(exercise = null) {
+    document.getElementById("global-ex-modal-title").textContent = exercise ? "Editar ejercicio global" : "Nuevo ejercicio global";
+    document.getElementById("global-ex-id").value = exercise?.id || "";
+    document.getElementById("global-ex-name").value = exercise?.name || "";
+    document.getElementById("global-ex-equipment").value = exercise?.equipment || "";
+    document.getElementById("global-ex-unilateral").checked = exercise?.is_unilateral || false;
+    buildMuscleChips(document.getElementById("global-ex-primary-chips"), exercise?.primary_muscles || []);
+    buildMuscleChips(document.getElementById("global-ex-secondary-chips"), exercise?.secondary_muscles || []);
+    globalModal.show();
+  }
+
+  document.getElementById("new-global-ex-btn").addEventListener("click", () => openGlobalForm());
+
+  document.getElementById("global-ex-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const id = document.getElementById("global-ex-id").value;
+    const name = document.getElementById("global-ex-name").value.trim();
+    const primaryMuscles = getSelectedMuscles(document.getElementById("global-ex-primary-chips"));
+    const secondaryMuscles = getSelectedMuscles(document.getElementById("global-ex-secondary-chips"));
+    const equipment = document.getElementById("global-ex-equipment").value.trim();
+    const isUnilateral = document.getElementById("global-ex-unilateral").checked;
+
+    if (!name || !primaryMuscles.length || !equipment) {
+      showToast("Completa nombre, al menos un músculo principal y equipo.", "danger");
+      return;
+    }
+    try {
+      if (id) {
+        await updateExercise(id, { name, primary_muscles: primaryMuscles, secondary_muscles: secondaryMuscles, equipment, is_unilateral: isUnilateral });
+        showToast("Ejercicio actualizado.", "success");
+      } else {
+        await createGlobalExercise({ name, primaryMuscles, secondaryMuscles, equipment, isUnilateral });
+        showToast("Ejercicio global creado.", "success");
+      }
+      globalModal.hide();
+      loadGlobalExercises();
+    } catch (err) {
+      showToast(err.message, "danger");
+    }
+  });
+
+  loadCustomExercises();
+  loadGlobalExercises();
+</script>
+</body>
+</html>

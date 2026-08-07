@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Iron Ledger — Detalle de entrenamiento</title>
+<meta name="theme-color" content="#14171a" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<link rel="icon" href="icons/icon-192.png" />
+<script>
+  (function () {
+    var t = localStorage.getItem("il-theme") || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.setAttribute("data-bs-theme", t);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+<link href="css/styles.css" rel="stylesheet" />
+</head>
+<body>
+
+<div class="il-app">
+  <header id="il-header"></header>
+
+  <main class="il-main" style="padding-bottom: 5rem;">
+    <a href="workout.html" class="il-muted text-decoration-none d-inline-block mb-2" style="font-size:0.82rem;">
+      <i class="bi bi-arrow-left"></i> Entrenamientos
+    </a>
+
+    <div class="il-card">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <label class="il-label mb-1">Fecha</label>
+          <input type="datetime-local" class="form-control form-control-sm" id="session-date" style="width:auto;" />
+        </div>
+        <button class="btn btn-il-outline btn-sm" id="share-session-btn"><i class="bi bi-share"></i> Compartir</button>
+      </div>
+      <textarea class="form-control mt-2" id="session-notes" rows="2" placeholder="Notas de la sesión"></textarea>
+    </div>
+
+    <div class="d-flex align-items-center justify-content-between mt-3 mb-2">
+      <h2 style="font-size:1rem; margin:0;">Ejercicios</h2>
+      <button class="btn btn-il-accent btn-sm" id="add-exercise-btn"><i class="bi bi-plus-lg"></i> Añadir</button>
+    </div>
+
+    <div id="exercise-list">
+      <div class="il-skeleton" style="height:150px;"></div>
+    </div>
+  </main>
+
+  <nav id="il-bottom-nav"></nav>
+</div>
+
+<!-- Modal: elegir ejercicio -->
+<div class="modal fade" id="exercise-modal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-scrollable modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" style="font-family: var(--il-font-display); text-transform:uppercase;">Elegir ejercicio</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="search" class="form-control mb-2" id="exercise-search" placeholder="Buscar ejercicio…" />
+        <div id="exercise-catalog-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: editar serie -->
+<div class="modal fade" id="edit-set-modal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" style="font-family: var(--il-font-display); text-transform:uppercase;">Editar serie</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="edit-set-form">
+          <div class="row g-2">
+            <div class="col-6">
+              <label class="il-label">Peso (lb)</label>
+              <input type="number" step="0.5" min="0" class="form-control" id="edit-set-weight" required />
+            </div>
+            <div class="col-6">
+              <label class="il-label">Reps</label>
+              <input type="number" step="1" min="1" class="form-control" id="edit-set-reps" required />
+            </div>
+            <div class="col-6">
+              <label class="il-label">RPE</label>
+              <input type="number" step="0.5" min="1" max="10" class="form-control" id="edit-set-rpe" />
+            </div>
+            <div class="col-6">
+              <label class="il-label">RIR</label>
+              <input type="number" step="1" min="0" max="10" class="form-control" id="edit-set-rir" />
+            </div>
+            <div class="col-12">
+              <label class="il-label">Notas</label>
+              <input type="text" class="form-control" id="edit-set-notes" />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-il-accent w-100 mt-3">Guardar</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script type="module">
+  import { requireAuth } from "./js/auth.js";
+  import { renderShell } from "./js/shell.js";
+  import { listExercises } from "./js/exercises.js";
+  import { getSessionWithSets, updateSession, addSet, updateSet, deleteSet } from "./js/sessions.js";
+  import { fmtDate, nowForInput, showToast } from "./js/utils.js";
+  import { registerServiceWorker } from "./js/pwa.js";
+
+  registerServiceWorker();
+  const authSession = await requireAuth();
+  if (!authSession) throw new Error("no session");
+  renderShell({ page: "workout", title: "Entrenamiento" });
+
+  const params = new URLSearchParams(window.location.search);
+  const sessionId = params.get("id");
+  if (!sessionId) window.location.href = "workout.html";
+
+  let session = null;
+
+  function toInputDate(iso) {
+    const d = new Date(iso);
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 16);
+  }
+
+  async function loadSession() {
+    try {
+      session = await getSessionWithSets(sessionId);
+      document.getElementById("session-date").value = toInputDate(session.date);
+      document.getElementById("session-notes").value = session.notes || "";
+      renderExercises();
+    } catch (err) {
+      showToast("No se pudo cargar el entrenamiento.", "danger");
+    }
+  }
+
+  document.getElementById("session-date").addEventListener("change", async (e) => {
+    try {
+      await updateSession(sessionId, { date: new Date(e.target.value).toISOString() });
+      session.date = new Date(e.target.value).toISOString();
+      showToast("Fecha actualizada.", "success");
+    } catch {
+      showToast("No se pudo actualizar la fecha.", "danger");
+    }
+  });
+
+  document.getElementById("session-notes").addEventListener("blur", async (e) => {
+    try {
+      await updateSession(sessionId, { notes: e.target.value || null });
+    } catch {
+      showToast("No se pudo guardar la nota.", "danger");
+    }
+  });
+
+  function groupSetsByExercise() {
+    const byExercise = new Map();
+    for (const s of session.sets) {
+      const exId = s.exercises?.id || s.exercise_id;
+      if (!byExercise.has(exId)) {
+        byExercise.set(exId, { exercise: s.exercises, sets: [] });
+      }
+      byExercise.get(exId).sets.push(s);
+    }
+    return byExercise;
+  }
+
+  function renderExercises() {
+    const container = document.getElementById("exercise-list");
+    const grouped = groupSetsByExercise();
+    if (grouped.size === 0) {
+      container.innerHTML = `<div class="il-empty"><i class="bi bi-clipboard-plus"></i>Sin ejercicios registrados en este entrenamiento.</div>`;
+      return;
+    }
+    container.innerHTML = "";
+    for (const [exId, { exercise, sets }] of grouped) {
+      container.appendChild(renderExerciseCard(exId, exercise, sets));
+    }
+  }
+
+  function renderExerciseCard(exId, exercise, sets) {
+    const wrap = document.createElement("div");
+    wrap.className = "il-card mb-2";
+
+    const unilateralBadge = exercise?.is_unilateral
+      ? `<span class="il-badge-unilateral"><i class="bi bi-arrow-left-right"></i> Por mancuerna</span>`
+      : "";
+
+    const rows = sets
+      .sort((a, b) => a.set_number - b.set_number)
+      .map(
+        (s, i) => `
+      <div class="d-flex justify-content-between align-items-center py-1" data-set-id="${s.id}" style="border-bottom:1px solid var(--il-border);">
+        <span class="il-muted" style="width:20px;">${i + 1}</span>
+        <span class="il-num flex-fill">${s.weight_lb} lb</span>
+        <span class="il-num flex-fill">${s.reps} reps</span>
+        <span class="il-muted flex-fill" style="font-size:0.72rem;">${s.rpe ? "RPE " + s.rpe : ""}${s.rir !== null && s.rir !== undefined ? " RIR " + s.rir : ""}</span>
+        <button class="btn btn-sm p-0 me-2 edit-set-btn" aria-label="Editar"><i class="bi bi-pencil"></i></button>
+        <button class="btn btn-sm p-0 text-danger delete-set-btn" aria-label="Eliminar"><i class="bi bi-trash3"></i></button>
+      </div>`
+      )
+      .join("");
+
+    wrap.innerHTML = `
+      <div style="font-weight:600;">${exercise?.name || "Ejercicio"} ${unilateralBadge}</div>
+      <div class="mt-2">${rows}</div>
+      <form class="add-set-form row g-2 align-items-end mt-2">
+        <div class="col-4"><input type="number" step="0.5" min="0" class="form-control form-control-sm set-weight" placeholder="Peso" required /></div>
+        <div class="col-4"><input type="number" step="1" min="1" class="form-control form-control-sm set-reps" placeholder="Reps" required /></div>
+        <div class="col-4"><button type="submit" class="btn btn-il-accent btn-sm w-100">+ Serie</button></div>
+      </form>
+    `;
+
+    wrap.querySelectorAll(".edit-set-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        const setId = e.target.closest("[data-set-id]").dataset.setId;
+        const set = sets.find((s) => s.id === setId);
+        openEditSetModal(set);
+      });
+    });
+
+    wrap.querySelectorAll(".delete-set-btn").forEach((btn) => {
+      btn.addEventListener("click", async (e) => {
+        const setId = e.target.closest("[data-set-id]").dataset.setId;
+        try {
+          await deleteSet(setId);
+          session.sets = session.sets.filter((s) => s.id !== setId);
+          renderExercises();
+        } catch {
+          showToast("No se pudo eliminar la serie.", "danger");
+        }
+      });
+    });
+
+    wrap.querySelector(".add-set-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const weight = parseFloat(wrap.querySelector(".set-weight").value);
+      const reps = parseInt(wrap.querySelector(".set-reps").value, 10);
+      if (Number.isNaN(weight) || Number.isNaN(reps)) return;
+      try {
+        const newSet = await addSet({
+          sessionId,
+          exerciseId: exId,
+          setNumber: sets.length + 1,
+          weightLb: weight,
+          reps,
+        });
+        session.sets.push({ ...newSet, exercises: exercise });
+        renderExercises();
+      } catch {
+        showToast("No se pudo guardar la serie.", "danger");
+      }
+    });
+
+    return wrap;
+  }
+
+  // ---- Editar serie (modal) ----
+  const editSetModal = new bootstrap.Modal(document.getElementById("edit-set-modal"));
+  let editingSetId = null;
+
+  function openEditSetModal(set) {
+    editingSetId = set.id;
+    document.getElementById("edit-set-weight").value = set.weight_lb;
+    document.getElementById("edit-set-reps").value = set.reps;
+    document.getElementById("edit-set-rpe").value = set.rpe || "";
+    document.getElementById("edit-set-rir").value = set.rir ?? "";
+    document.getElementById("edit-set-notes").value = set.notes || "";
+    editSetModal.show();
+  }
+
+  document.getElementById("edit-set-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const weight = parseFloat(document.getElementById("edit-set-weight").value);
+    const reps = parseInt(document.getElementById("edit-set-reps").value, 10);
+    const rpe = document.getElementById("edit-set-rpe").value;
+    const rir = document.getElementById("edit-set-rir").value;
+    const notes = document.getElementById("edit-set-notes").value;
+    try {
+      const updated = await updateSet(editingSetId, {
+        weight_lb: weight,
+        reps,
+        rpe: rpe ? parseFloat(rpe) : null,
+        rir: rir === "" ? null : parseInt(rir, 10),
+        notes: notes || null,
+      });
+      const idx = session.sets.findIndex((s) => s.id === editingSetId);
+      session.sets[idx] = { ...session.sets[idx], ...updated };
+      renderExercises();
+      editSetModal.hide();
+      showToast("Serie actualizada.", "success");
+    } catch {
+      showToast("No se pudo actualizar la serie.", "danger");
+    }
+  });
+
+  // ---- Añadir ejercicio nuevo a este entrenamiento ----
+  const exerciseModal = new bootstrap.Modal(document.getElementById("exercise-modal"));
+  document.getElementById("add-exercise-btn").addEventListener("click", async () => {
+    exerciseModal.show();
+    await refreshCatalogList();
+  });
+
+  async function refreshCatalogList() {
+    const search = document.getElementById("exercise-search").value.trim();
+    const listEl = document.getElementById("exercise-catalog-list");
+    listEl.innerHTML = `<div class="il-skeleton" style="height:40px;"></div>`;
+    try {
+      const exercises = await listExercises({ search: search || null });
+      listEl.innerHTML = exercises
+        .map((ex) => `<button type="button" class="btn w-100 text-start py-2 catalog-item" style="border-bottom:1px solid var(--il-border); border-radius:0;" data-id="${ex.id}">${ex.name}</button>`)
+        .join("");
+      listEl.querySelectorAll(".catalog-item").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          try {
+            const newSet = await addSet({ sessionId, exerciseId: btn.dataset.id, setNumber: 1, weightLb: 0, reps: 1 });
+            // Serie placeholder para poder mostrar el ejercicio; el usuario la edita de inmediato.
+            session.sets.push(newSet);
+            renderExercises();
+            exerciseModal.hide();
+          } catch {
+            showToast("No se pudo añadir el ejercicio.", "danger");
+          }
+        });
+      });
+    } catch {
+      listEl.innerHTML = `<div class="text-danger text-center py-3">Error al cargar el catálogo.</div>`;
+    }
+  }
+  document.getElementById("exercise-search").addEventListener("input", () => {
+    clearTimeout(window.__ilSearchDebounce);
+    window.__ilSearchDebounce = setTimeout(refreshCatalogList, 250);
+  });
+
+  // ---- Compartir ----
+  document.getElementById("share-session-btn").addEventListener("click", async () => {
+    const grouped = groupSetsByExercise();
+    const lines = [`🏋️ Entrenamiento — ${fmtDate(session.date)}`];
+    if (session.notes) lines.push(session.notes);
+    lines.push("");
+    for (const { exercise, sets } of grouped.values()) {
+      lines.push(`${exercise?.name || "Ejercicio"}:`);
+      sets
+        .sort((a, b) => a.set_number - b.set_number)
+        .forEach((s, i) => lines.push(`  ${i + 1}. ${s.weight_lb} lb x ${s.reps} reps${s.rpe ? " (RPE " + s.rpe + ")" : ""}`));
+    }
+    lines.push("", "Generado con Iron Ledger 🏋️");
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      showToast("Resumen copiado al portapapeles.", "success");
+    } catch {
+      showToast("No se pudo copiar. Revisa los permisos del portapapeles.", "danger");
+    }
+  });
+
+  loadSession();
+</script>
+</body>
+</html>

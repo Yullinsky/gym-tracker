@@ -45,9 +45,9 @@
         <div class="il-card-title mb-0">Último entrenamiento</div>
         <a href="workout.html" class="il-muted" style="font-size:0.78rem;" id="last-session-link">Ver todo →</a>
       </div>
-      <div id="last-session-content">
+      <a href="#" id="last-session-content" class="d-block text-decoration-none" style="color: var(--il-ink);">
         <div class="il-skeleton" style="height:64px;"></div>
-      </div>
+      </a>
     </div>
 
     <div class="il-card">
@@ -61,19 +61,19 @@
       </div>
     </div>
 
-    <div class="il-card">
+    <div class="d-flex align-items-center justify-content-between mt-3 mb-2">
+      <h2 style="font-size:1rem; margin:0;">Volumen semanal por músculo</h2>
+      <span class="il-muted" style="font-size:0.7rem;"><i class="bi bi-info-circle"></i> Últimos 7 días</span>
+    </div>
+    <div id="volume-grid-container">
+      <div class="il-skeleton" style="height:220px;"></div>
+    </div>
+
+    <div class="il-card mt-3">
       <div class="il-card-title">Esta semana</div>
       <div id="week-summary" class="d-flex gap-3">
         <div class="il-skeleton" style="height:40px; flex:1;"></div>
       </div>
-    </div>
-
-    <div class="il-card">
-      <div class="d-flex align-items-center justify-content-between mb-2">
-        <div class="il-card-title mb-0">Volumen semanal</div>
-        <a href="profile.html" class="il-muted" style="font-size:0.78rem;">Objetivos →</a>
-      </div>
-      <div id="volume-grid" class="d-grid gap-2" style="grid-template-columns: repeat(2, minmax(0, 1fr));"></div>
     </div>
   </main>
 
@@ -86,8 +86,10 @@
   import { renderShell } from "./js/shell.js";
   import { getLastSessionSummary, listRecentSessions } from "./js/sessions.js";
   import { getLatestMeasurements } from "./js/measurements.js";
-  import { fmtDate, fmtNum } from "./js/utils.js";
-  import { getWeeklyMuscleVolume, loadVolumeTargets, renderMuscleVolumeRing, MUSCLE_LABELS } from "./js/volume.js";
+  import { getWeeklyVolumeByMuscle, buildVolumeStatus } from "./js/volume.js";
+  import { getUserVolumeLevels } from "./js/volumeTargets.js";
+  import { renderVolumeGrid } from "./js/progressRing.js";
+  import { fmtDate, fmtNum, MUSCLE_GROUPS } from "./js/utils.js";
   import { registerServiceWorker } from "./js/pwa.js";
 
   registerServiceWorker();
@@ -107,8 +109,10 @@
     const last = await getLastSessionSummary();
     const el = document.getElementById("last-session-content");
     if (!last) {
+      el.removeAttribute("href");
       el.innerHTML = `<div class="il-empty py-2"><i class="bi bi-clipboard-x"></i>Aún no registras entrenamientos.</div>`;
     } else {
+      el.href = `session-detail.html?id=${last.id}`;
       const exerciseNames = [...new Set(last.sets.map((s) => s.exercises.name))];
       el.innerHTML = `
         <div class="d-flex justify-content-between align-items-start mb-2">
@@ -135,7 +139,7 @@
     } else {
       el.innerHTML = `
         <div class="il-plate il-plate--sm">
-          <div class="il-plate-value">${fmtNum(w.value)}<span class="il-plate-unit">lb</span></div>
+          <div class="il-plate-value">${fmtNum(w.value)}<span class="il-plate-unit">kg</span></div>
         </div>
         <div>
           <div style="font-size:0.85rem;">Última medición</div>
@@ -145,6 +149,16 @@
     }
   } catch (err) {
     console.error(err);
+  }
+
+  // ---- Volumen semanal por músculo ----
+  try {
+    const [totals, levels] = await Promise.all([getWeeklyVolumeByMuscle(), getUserVolumeLevels()]);
+    const statuses = MUSCLE_GROUPS.map((m) => buildVolumeStatus(m, totals[m] || 0, levels[m]));
+    renderVolumeGrid(document.getElementById("volume-grid-container"), statuses);
+  } catch (err) {
+    console.error(err);
+    document.getElementById("volume-grid-container").innerHTML = `<div class="text-danger text-center py-3" style="font-size:0.85rem;">No se pudo cargar el volumen semanal.</div>`;
   }
 
   // ---- Resumen semanal ----
@@ -164,37 +178,6 @@
         <div class="il-muted" style="font-size:0.72rem; text-transform:uppercase;">Series totales</div>
       </div>
     `;
-  } catch (err) {
-    console.error(err);
-  }
-
-  // ---- Volumen semanal ----
-  try {
-    const [targets, volumes] = await Promise.all([loadVolumeTargets(), getWeeklyMuscleVolume()]);
-    const targetByMuscle = Object.fromEntries((targets || []).map((t) => [t.muscle_group, t.level]));
-    const volumeGrid = document.getElementById("volume-grid");
-    volumeGrid.innerHTML = Object.entries(MUSCLE_LABELS)
-      .map(([muscle, label]) => {
-        const level = targetByMuscle[muscle] || "intermediate";
-        const value = Number(volumes[muscle] || 0);
-        const range = getMuscleTargetRange(muscle, level);
-        return `
-          <div class="il-card p-2 text-center">
-            <div class="d-flex justify-content-center mb-2" data-muscle="${muscle}" data-level="${level}" data-value="${value}"></div>
-            <div class="il-muted" style="font-size:0.72rem;">${label}</div>
-            <div class="il-muted" style="font-size:0.68rem;">${value.toFixed(1)} / ${range.min}-${range.max}</div>
-          </div>`;
-      })
-      .join("");
-
-    volumeGrid.querySelectorAll("[data-muscle]").forEach((el) => {
-      renderMuscleVolumeRing(el, {
-        muscle: el.dataset.muscle,
-        value: Number(el.dataset.value),
-        level: el.dataset.level,
-        maxValue: undefined,
-      });
-    });
   } catch (err) {
     console.error(err);
   }
