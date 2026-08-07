@@ -9,5 +9,5 @@
 // no por mantener esta clave en secreto.
 // ============================================================================
 
-export const SUPABASE_URL = "https://TU-PROYECTO.supabase.co";
-export const SUPABASE_ANON_KEY = "TU-ANON-KEY-PUBLICA-AQUI";
+export const SUPABASE_URL = "https://pamdfoltblfcdjtofljy.supabase.co";
+export const SUPABASE_ANON_KEY = "sb_publishable_2TLQNXlNtL8kpDqOhUlU6w__Z7LVHpD";
